@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Checkbox } from "@/components/ui/Checkbox";
 import type { BillMatch, Friend } from "@/types";
 import { useFriendBills, useFriendMatches } from "@/hooks/queries";
 import { useCreateMatch, useDeleteMatch, useUpdateMatch } from "@/hooks/mutations";
@@ -107,7 +108,7 @@ export function ConnectBills({ friend, open, onOpenChange }: { friend: Friend | 
         <div className="flex flex-col gap-4">
           {board.hidden > 0 || showAll ? (
             <label className="flex min-h-11 items-center gap-2 text-[13px]">
-              <input type="checkbox" className="h-4 w-4" checked={!showAll} onChange={(e) => setShowAll(!e.target.checked)} />
+              <Checkbox checked={!showAll} onChange={(e) => setShowAll(!e.target.checked)} />
               Hide fully connected bills{board.hidden > 0 ? ` (${board.hidden})` : ""}
             </label>
           ) : null}

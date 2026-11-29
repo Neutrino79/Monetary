@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Checkbox } from "@/components/ui/Checkbox";
 import type { Friend, Transaction } from "@/types";
 import { useFriendBills, useUnassignedPayments } from "@/hooks/queries";
 import { useAssignPayment } from "@/hooks/mutations";
@@ -92,9 +93,7 @@ export function LinkPaymentsDialog({ friend, open, onOpenChange }: { friend: Fri
                 const ticked = b.entryId in picked;
                 return (
                   <li key={b.entryId} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 p-3">
-                    <input
-                      type="checkbox"
-                      className="h-[18px] w-[18px] shrink-0"
+                    <Checkbox
                       checked={ticked}
                       aria-label={`Paid ${b.description}`}
                       onChange={() =>

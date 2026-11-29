@@ -13,18 +13,20 @@ interface BaseProps {
   footer?: ReactNode;
 }
 
+/** `nested` is for a dialog opened from inside another one: a lighter backdrop so the two do not stack into a black screen, and an outline that lifts it off the dialog behind. */
 /** `fullOnMobile` makes the dialog fill the screen on a phone (a long form or a picture that needs the room). */
-export function Modal({ open, onOpenChange, title, subtitle, children, footer, size = "md", fullOnMobile = false }: BaseProps & { size?: "sm" | "md" | "lg" | "xl"; fullOnMobile?: boolean }) {
+export function Modal({ open, onOpenChange, title, subtitle, children, footer, size = "md", fullOnMobile = false, nested = false }: BaseProps & { size?: "sm" | "md" | "lg" | "xl"; fullOnMobile?: boolean; nested?: boolean }) {
   const sizeClass = { sm: "max-w-[400px]", md: "max-w-[560px]", lg: "max-w-[760px]", xl: "max-w-[900px]" }[size];
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/50 data-[state=open]:animate-in data-[state=open]:fade-in data-[state=closed]:animate-out data-[state=closed]:fade-out" />
+        <Dialog.Overlay className={cn("fixed inset-0 z-[80] data-[state=open]:animate-in data-[state=open]:fade-in data-[state=closed]:animate-out data-[state=closed]:fade-out", nested ? "z-[90] bg-black/25" : "bg-black/50")} />
         <Dialog.Content
           className={cn(
             "fixed left-1/2 top-1/2 z-[81] w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-paper-raised shadow-2xl flex flex-col max-h-[92vh]",
             "data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=closed]:zoom-out-95",
             sizeClass,
+            nested && "z-[91] ring-1 ring-line-strong",
             fullOnMobile && "max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none",
           )}
         >

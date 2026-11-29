@@ -179,6 +179,9 @@ describe('settle form', () => {
     expect(within(dialog).queryByRole('textbox', { name: /Amount for Bill 6/ })).toBeNull()
     await user.click(within(dialog).getByText(/\+2 more bills, show all/))
     expect(within(dialog).getByRole('textbox', { name: /Amount for Bill 6/ })).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Show less' }))
+    expect(within(dialog).queryByRole('textbox', { name: /Amount for Bill 6/ })).toBeNull()
+    expect(within(dialog).getByText(/\+2 more bills, show all/)).toBeInTheDocument()
   })
 
   it('lets the pairs be changed by hand in a popup and reset to oldest first', async () => {
@@ -225,17 +228,13 @@ describe('choose bills popup', () => {
     expect(within(picker).getByRole('checkbox', { name: 'Choose Fuel' })).toBeInTheDocument()
   })
 
-  it('picks the oldest bills until an amount, and counts what is selected', async () => {
+  it('counts what is selected and has no quick-pick bar', async () => {
     const { user, picker } = await open()
-    const pick = within(picker).getByRole('button', { name: 'Pick' })
-    expect(pick).toBeDisabled()
-    await user.type(within(picker).getByRole('textbox', { name: 'Quick pick amount' }), '400')
-    await user.click(pick)
-    // Dinner 300 + Movie 200 reaches 400; Hotel is not needed
-    expect(within(picker).getByRole('checkbox', { name: 'Choose Dinner' })).toBeChecked()
-    expect(within(picker).getByRole('checkbox', { name: 'Choose Movie' })).toBeChecked()
-    expect(within(picker).getByRole('checkbox', { name: 'Choose Hotel' })).not.toBeChecked()
+    expect(within(picker).queryByRole('textbox', { name: 'Quick pick amount' })).toBeNull()
+    await user.click(within(picker).getByRole('checkbox', { name: 'Choose Dinner' }))
+    await user.click(within(picker).getByRole('checkbox', { name: 'Choose Movie' }))
     expect(within(picker).getByText('2 selected')).toBeInTheDocument()
+    expect(within(picker).getByRole('checkbox', { name: 'Choose Hotel' })).not.toBeChecked()
   })
 
   it('shows each bill with its paid-from account and keeps Done off until something is ticked', async () => {

@@ -69,30 +69,32 @@ export function ConnectOffer({ friend, wanted, billAmount, value, onChange }: {
         </Button>
       </div>
       {chosen.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
-          {chosen.map((b) => (
-            <span key={b.entryId} className="inline-flex items-center gap-2 rounded-full border border-line bg-paper-sunken py-0.5 pl-3 pr-1 text-[12.5px]">
-              <b>{b.description}</b>
-              <span className="w-24">
-                <AmountInput
-                  value={value[b.entryId]}
-                  onChange={(e) => onChange({ ...value, [b.entryId]: e.target.value })}
-                  aria-label={`Amount to connect to ${b.description}`}
-                  aria-invalid={cents(Number(value[b.entryId])) > cents(b.remaining) || !(Number(value[b.entryId]) > 0)}
-                />
-              </span>
-              <Button size="sm" variant="ghost" className="min-h-11 min-w-11 rounded-full" aria-label={`Remove ${b.description}`} onClick={() => { const next = { ...value }; delete next[b.entryId]; onChange(next); }}>
-                <X size={14} aria-hidden="true" />
-              </Button>
-            </span>
-          ))}
-          <span className={`ml-auto text-[12.5px] ${over ? "text-danger" : "text-ink-soft"}`} role={over ? "alert" : undefined}>
+        <div className="border-t border-line">
+          <ul className="divide-y divide-line">
+            {chosen.map((b) => (
+              <li key={b.entryId} className="flex items-center gap-2 px-4 py-1">
+                <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{b.description}</span>
+                <span className="w-28 shrink-0">
+                  <AmountInput
+                    value={value[b.entryId]}
+                    onChange={(e) => onChange({ ...value, [b.entryId]: e.target.value })}
+                    aria-label={`Amount to connect to ${b.description}`}
+                    aria-invalid={cents(Number(value[b.entryId])) > cents(b.remaining) || !(Number(value[b.entryId]) > 0)}
+                  />
+                </span>
+                <Button size="sm" variant="ghost" className="min-h-11 min-w-11" aria-label={`Remove ${b.description}`} onClick={() => { const next = { ...value }; delete next[b.entryId]; onChange(next); }}>
+                  <X size={14} aria-hidden="true" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <p className={`border-t border-line bg-paper-sunken px-4 py-2 text-[12.5px] ${over ? "text-danger" : "text-ink-soft"}`} role={over ? "alert" : undefined}>
             {over
               ? `That is more than this bill (${money(billAmount)}).`
               : wanted === "they_owe_you"
                 ? <>After this, you will owe {friend.name} <b className="ledger-figure text-ink">{money(left)}</b> on this bill</>
                 : <>After this, {friend.name} will owe you <b className="ledger-figure text-ink">{money(left)}</b> on this split</>}
-          </span>
+          </p>
         </div>
       )}
       <BillPicker

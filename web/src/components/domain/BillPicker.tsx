@@ -3,11 +3,10 @@ import { Search } from "lucide-react";
 import type { Bill, Friend } from "@/types";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Dialog";
-import { AmountInput } from "@/components/ui/form";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { Input } from "@/components/ui/form";
 import { cn } from "@/lib/utils/cn";
 import { formatCurrency, formatDate } from "@/lib/utils/format";
-
-const cents = (n: number) => Math.round(n * 100);
 
 type Filter = "all" | "they_owe_you" | "you_owe_them";
 
@@ -41,14 +40,12 @@ export function BillPicker({ open, onOpenChange, friend, bills, selected, only, 
   const [ticked, setTicked] = useState<Set<number>>(new Set());
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [quick, setQuick] = useState("");
 
   useEffect(() => {
     if (!open) return;
     setTicked(new Set(selected));
     setQuery("");
     setFilter(only ?? "all");
-    setQuick("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -83,19 +80,6 @@ export function BillPicker({ open, onOpenChange, friend, bills, selected, only, 
     });
   }
 
-  /** Oldest bills, in the direction being shown (owed to you unless "You owe" is the one shown), until the amount is used up. */
-  function quickPick() {
-    const dir: Bill["direction"] = only ?? (filter === "you_owe_them" ? "you_owe_them" : "they_owe_you");
-    let left = cents(Number(quick) || 0);
-    const next = new Set<number>();
-    for (const b of ordered.filter((x) => x.direction === dir)) {
-      if (left <= 0) break;
-      next.add(b.entryId);
-      left -= cents(b.remaining);
-    }
-    setTicked(next);
-  }
-
   const count = ticked.size;
   const filters: { value: Filter; label: string }[] = [
     { value: "all", label: "All" },
@@ -105,6 +89,7 @@ export function BillPicker({ open, onOpenChange, friend, bills, selected, only, 
 
   return (
     <Modal
+      nested
       open={open}
       onOpenChange={onOpenChange}
       title={title}
@@ -131,12 +116,12 @@ export function BillPicker({ open, onOpenChange, friend, bills, selected, only, 
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
           <label className="relative min-w-0 flex-1 basis-48">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
-            <input
+            <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search bills"
               aria-label="Search bills"
-              className="h-11 w-full rounded-[10px] border border-line-strong bg-paper-raised pl-9 pr-3 text-[14px] outline-none focus:border-ink"
+              className="pl-9"
             />
           </label>
           {!only && (
@@ -155,15 +140,6 @@ export function BillPicker({ open, onOpenChange, friend, bills, selected, only, 
             </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-paper-sunken px-5 py-2 text-[12.5px] text-ink-soft">
-          Quick pick: oldest {only === "you_owe_them" || filter === "you_owe_them" ? "bills you owe" : "bills owed to you"} until
-          <div className="w-28">
-            <AmountInput value={quick} onChange={(e) => setQuick(e.target.value)} placeholder="0.00" aria-label="Quick pick amount" />
-          </div>
-          <Button size="sm" variant="secondary" className="min-h-9" disabledReason={!(Number(quick) > 0) ? "Enter an amount to pick bills up to." : null} onClick={quickPick}>
-            Pick
-          </Button>
-        </div>
 
         {sections.length === 0 ? (
           <p className="px-5 py-8 text-center text-[13px] text-ink-faint">{ordered.length === 0 ? "No open bills." : "No bills match."}</p>
@@ -173,10 +149,10 @@ export function BillPicker({ open, onOpenChange, friend, bills, selected, only, 
             const tone = dir === "they_owe_you" ? "text-info bg-info-soft" : "text-negative bg-negative-soft";
             return (
               <section key={dir} aria-label={dir === "they_owe_you" ? `${friend.name} owes you` : `You owe ${friend.name}`}>
-                <div className={cn("sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line px-5 py-1.5", tone)}>
+                <div className={cn("flex items-center justify-between gap-3 border-b border-line px-5 py-1.5", tone)}>
                   <span className="text-[11.5px] font-bold uppercase tracking-wide">{dir === "they_owe_you" ? `${friend.name} owes you` : `You owe ${friend.name}`}</span>
                   <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[12.5px] text-ink-soft">
-                    <input type="checkbox" className="h-4 w-4" checked={allTicked} onChange={() => toggleSide(list)} aria-label={`Select all ${dir === "they_owe_you" ? "owed to you" : "you owe"}`} />
+                    <Checkbox checked={allTicked} onChange={() => toggleSide(list)} aria-label={`Select all ${dir === "they_owe_you" ? "owed to you" : "you owe"}`} />
                     Select all
                   </label>
                 </div>
@@ -184,7 +160,7 @@ export function BillPicker({ open, onOpenChange, friend, bills, selected, only, 
                   {list.map((b) => (
                     <li key={b.entryId} className={cn("border-b border-line", ticked.has(b.entryId) && "bg-paper-sunken")}>
                       <label className="flex min-h-14 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2">
-                        <input type="checkbox" className="h-[18px] w-[18px] shrink-0" checked={ticked.has(b.entryId)} onChange={() => toggle(b.entryId)} aria-label={`Choose ${b.description}`} />
+                        <Checkbox checked={ticked.has(b.entryId)} onChange={() => toggle(b.entryId)} aria-label={`Choose ${b.description}`} />
                         <span className="min-w-[9rem] flex-1">
                           <span className="block truncate text-[13.5px] font-semibold">{b.description}</span>
                           <span className="block text-[12px] text-ink-faint">

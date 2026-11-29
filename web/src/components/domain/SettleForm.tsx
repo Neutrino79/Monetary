@@ -187,7 +187,7 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
                 <>
                   <div className="text-[12px] text-ink-faint">{connectOnly ? "Nothing to pay" : receive ? `${friend.name} pays you` : `You pay ${friend.name}`}</div>
                   <div className="flex flex-wrap items-baseline gap-x-2.5">
-                    <span className="ledger-figure text-[22px] leading-tight sm:text-[24px]">{money(plan.amount)}</span>
+                    <span className="ledger-figure text-[18px] leading-tight sm:text-[20px]">{money(plan.amount)}</span>
                     {bothWays && <span className="ledger-figure text-[12px] text-ink-faint">{money(plan.owedToMe)} − {money(plan.owedByMe)}</span>}
                   </div>
                 </>
@@ -251,6 +251,11 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
                     </li>
                   ))}
                 </ul>
+              )}
+              {expanded && items.length > VISIBLE_ROWS && (
+                <button type="button" className="min-h-11 w-full border-t border-line px-4 text-left text-[13px] font-semibold text-accent underline" onClick={() => setExpanded(false)}>
+                  Show less
+                </button>
               )}
               {hidden > 0 && (
                 <button type="button" className="min-h-11 w-full border-t border-line px-4 text-left text-[13px] font-semibold text-accent underline" onClick={() => setExpanded(true)}>
@@ -321,6 +326,7 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
       <BillPicker open={pickerOpen} onOpenChange={setPickerOpen} friend={friend} bills={bills} selected={items.map((i) => i.bill.entryId)} onAdd={addBills} />
 
       <Modal
+        nested
         open={pairsOpen}
         onOpenChange={setPairsOpen}
         title="Edit pairs"
