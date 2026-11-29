@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Avatar, EmptyState, Skeleton } from "@/components/ui/primitives";
 import { SettleForm } from "@/components/domain/SettleForm";
 import { LinkPaymentsDialog } from "@/components/domain/LinkPaymentsDialog";
-import { MatchWizard } from "@/components/domain/MatchWizard";
+import { ConnectBills } from "@/components/domain/ConnectBills";
 import { TxnDetailDrawer } from "@/components/domain/TxnDetailDrawer";
 import { formatCurrency, formatDate } from "@/lib/utils/format";
 import { balanceSentence, describeStatementRow, groupByMonth, statementTotals } from "@/lib/utils/statement";
@@ -90,7 +90,7 @@ export function FriendStatement({ friend, open, onOpenChange }: { friend: Friend
         )}
         <div className="mb-3 flex justify-end">
           <Button size="sm" variant="ghost" onClick={() => setMatchOpen(true)}>
-            Match bills
+            Connect bills
           </Button>
         </div>
         {statement.isLoading ? (
@@ -134,7 +134,7 @@ export function FriendStatement({ friend, open, onOpenChange }: { friend: Friend
 
       <SettleForm friend={friend} open={settleOpen} onOpenChange={setSettleOpen} />
       <LinkPaymentsDialog friend={friend} open={linkOpen} onOpenChange={setLinkOpen} />
-      <MatchWizard friend={friend} open={matchOpen} onOpenChange={setMatchOpen} />
+      <ConnectBills friend={friend} open={matchOpen} onOpenChange={setMatchOpen} />
       <TxnDetailDrawer txn={selected.data ?? null} open={openId != null && !!selected.data} onOpenChange={(o) => !o && setOpenId(undefined)} />
     </>
   );

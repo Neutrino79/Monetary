@@ -14,6 +14,8 @@ from monetary.presentation.api.schemas.transactions import (
     PaymentOut,
     SettlementAssign,
     SettlementCreate,
+    SettlementPlanOut,
+    SettlementPlanRequest,
     SettlementEdit,
     TransactionOut,
 )
@@ -37,8 +39,21 @@ def create_settlement(
     entries = settlement_service.create_settlement(
         conn, owner, friend_id=payload.friend_id, account_id=payload.account_id,
         allocations=[(a.bill_id, a.amount) for a in payload.allocations], date_str=payload.date,
-        note=payload.note)
+        note=payload.note, matches=[(m.owed_to_me_id, m.owed_by_me_id, m.amount) for m in payload.matches])
     return _payment_out(conn, owner, entries)
+
+
+@router.post("/plan", response_model=SettlementPlanOut)
+def plan_settlement(
+    payload: SettlementPlanRequest,
+    conn: sqlite3.Connection = DB, owner: dict = Depends(get_current_owner),
+):
+    """Preview one settlement over bills in both directions; nothing is written. Bills you owe are set against
+    bills they owe, oldest first (or the `pairs` you send), and what is left is the one net payment."""
+    plan = settlement_service.plan_settlement(
+        conn, owner, friend_id=payload.friend_id, items=[(i.bill_id, i.amount) for i in payload.items],
+        pairs=None if payload.pairs is None else [(p.owed_to_me_id, p.owed_by_me_id, p.amount) for p in payload.pairs])
+    return SettlementPlanOut(**plan)
 
 
 @router.post("/{entry_id}/assign", response_model=PaymentOut)

@@ -1,11 +1,12 @@
-/** Settling by bill: the settle form, the match wizard, linking old payments, and the delete-with-payments prompt. */
+/** Settling by bill: the settle-together form, the Connect screen, the add-time offer, linking old payments, and the delete-with-payments prompt. */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { SettleForm } from '@/components/domain/SettleForm'
-import { MatchWizard } from '@/components/domain/MatchWizard'
+import { ConnectBills } from '@/components/domain/ConnectBills'
+import { ConnectOffer } from '@/components/domain/ConnectOffer'
 import { LinkPaymentsDialog } from '@/components/domain/LinkPaymentsDialog'
 import { TxnDetailDrawer } from '@/components/domain/TxnDetailDrawer'
 import { ToastProvider } from '@/components/ui/Toast'
@@ -28,6 +29,27 @@ const txnDto = (over: Record<string, unknown>) => ({
   amount: money(10000), accountId: 1, toAccountId: null, categoryId: null, friendId: 11, direction: 'receive', yourShare: null,
   splits: null, refundOfId: null, correctionOf: null, replacedBy: null, createdAt: 'x', updatedAt: 'x', unpaid: null, groupKey: null, ...over,
 })
+
+type PlanBody = { items: { billId: number; amount?: string }[]; pairs?: { owedToMeId: number; owedByMeId: number; amount: string }[] }
+type FakeBill = ReturnType<typeof bill>
+/** A stand-in for the server's planner: oldest-first pairs, then what is left is the net payment. */
+function fakePlan(body: PlanBody) {
+  const chosen = body.items.map((i) => {
+    const b = (bills as FakeBill[]).find((x) => x.entryId === i.billId)!
+    return { b, left: i.amount ? Math.round(Number(i.amount) * 100) : b.remaining.points }
+  })
+  const toMe = chosen.filter((c) => c.b.direction === 'they_owe_you')
+  const byMe = chosen.filter((c) => c.b.direction === 'you_owe_them')
+  const pairs: { owedToMeId: number; owedByMeId: number; amountPoints: number }[] = []
+  if (body.pairs) body.pairs.forEach((p) => pairs.push({ owedToMeId: p.owedToMeId, owedByMeId: p.owedByMeId, amountPoints: Math.round(Number(p.amount) * 100) }))
+  else for (const y of byMe) for (const t of toMe) { const take = Math.min(y.left, t.left); if (take > 0) { pairs.push({ owedToMeId: t.b.entryId, owedByMeId: y.b.entryId, amountPoints: take }); y.left -= take; t.left -= take } }
+  const rest = (c: (typeof chosen)[number]) => c.left - pairs.filter((p) => p.owedToMeId === c.b.entryId || p.owedByMeId === c.b.entryId).reduce((s, p) => s + p.amountPoints, 0) * (body.pairs ? 1 : 0)
+  const allocations = chosen.map((c) => ({ billId: c.b.entryId, amountPoints: rest(c) })).filter((a) => a.amountPoints > 0)
+  const sum = (list: typeof chosen) => list.reduce((s, c) => s + c.b.remaining.points * 0 + (body.items.find((i) => i.billId === c.b.entryId)?.amount ? Math.round(Number(body.items.find((i) => i.billId === c.b.entryId)!.amount) * 100) : c.b.remaining.points), 0)
+  const paid = allocations.reduce((s, a) => s + a.amountPoints, 0)
+  const direction = paid === 0 ? 'none' : toMe.some((c) => allocations.some((a) => a.billId === c.b.entryId)) ? 'receive' : 'pay'
+  return { direction, currency: 'INR', amountPoints: paid, owedToMePoints: sum(toMe), owedByMePoints: sum(byMe), pairs, allocations }
+}
 
 let calls: { method: string; path: string; body?: Record<string, unknown> }[]
 let bills: unknown[]
@@ -54,6 +76,7 @@ beforeEach(() => {
     if (method === 'DELETE' && deleteFails && !url.searchParams.get('removeLinked')) {
       return json({ detail: 'Payments rest on this bill: INR 100.00 on 2026-10-10.', error_type: 'BillDependencyError', details: { payments: [] } }, 409)
     }
+    if (method === 'POST' && path === '/settlements/plan') return json(fakePlan(body as PlanBody))
     if (method === 'POST' && path === '/settlements') return json({ paymentGroup: 'g1', transactions: [txnDto({})] }, 201)
     if (method === 'POST' && path === '/matches') return json({ id: 1, friendId: 11, amount: money(1000), owedToMe: { entryId: 31, description: 'Dinner', date: 'x' }, owedByMe: { entryId: 33, description: 'Taxi', date: 'x' }, locked: false, createdAt: 'x', updatedAt: 'x' }, 201)
     if (method === 'POST' && path.endsWith('/assign')) return json({ paymentGroup: 'g2', transactions: [txnDto({})] })
@@ -72,41 +95,74 @@ const wrap = (ui: React.ReactElement) =>
   render(<QueryClientProvider client={queryClient}><ToastProvider><MemoryRouter>{ui}</MemoryRouter></ToastProvider></QueryClientProvider>)
 
 describe('settle form', () => {
-  it('fills the oldest bills first from a lump sum and records one payment against them', async () => {
+  it('ticks bills in both directions, shows the net and the pairing, and records pairs and payment together', async () => {
     const user = userEvent.setup()
     wrap(<SettleForm friend={rahul} open onOpenChange={() => {}} />)
     const dialog = await screen.findByRole('dialog')
-    await within(dialog).findByRole('checkbox', { name: /Settle Dinner/ })
-    await user.type(within(dialog).getByRole('textbox', { name: /Fill amount/ }), '350')
-    expect(within(dialog).getByRole('checkbox', { name: /Settle Dinner/ })).toBeChecked()
-    expect(within(dialog).getByRole('textbox', { name: /Amount for Dinner/ })).toHaveValue('300.00')
-    expect(within(dialog).getByRole('textbox', { name: /Amount for Movie/ })).toHaveValue('50.00')
-    await user.click(within(dialog).getByRole('button', { name: /Record/ }))
+    for (const n of [/Settle Dinner/, /Settle Movie/, /Settle Taxi/]) await user.click(await within(dialog).findByRole('checkbox', { name: n }))
+    // Dinner 300 + Movie 200 = 500 they owe, Taxi 100 you owe: Rahul pays 400
+    await waitFor(() => expect(within(dialog).getByText(/Rahul pays you/)).toBeInTheDocument())
+    expect(within(dialog).getByText(/Taxi .*is set against Dinner/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/then pays Dinner .* and Movie/)).toBeInTheDocument()
+    const record = within(dialog).getByRole('button', { name: /Record/ })
+    await waitFor(() => expect(record).toBeEnabled())
+    await user.click(record)
     await waitFor(() => expect(calls.find((c) => c.path === '/settlements')).toBeTruthy())
     expect(calls.find((c) => c.path === '/settlements')!.body).toMatchObject({
-      friendId: 11, accountId: 1, allocations: [{ billId: 31, amount: '300.00' }, { billId: 32, amount: '50.00' }],
+      friendId: 11, accountId: 1, allocations: [{ billId: 31, amount: '200.00' }, { billId: 32, amount: '200.00' }],
+      matches: [{ owedToMeId: 31, owedByMeId: 33, amount: '100.00' }],
     })
   })
 
-  it('offers matching when the friend also has a bill the other way, and blocks while old payments are unlinked', async () => {
+  it('lets the pairs be changed by hand and reset to oldest first', async () => {
+    const user = userEvent.setup()
+    wrap(<SettleForm friend={rahul} open onOpenChange={() => {}} />)
+    const dialog = await screen.findByRole('dialog')
+    for (const n of [/Settle Dinner/, /Settle Movie/, /Settle Taxi/]) await user.click(await within(dialog).findByRole('checkbox', { name: n }))
+    await user.click(await within(dialog).findByRole('button', { name: 'Edit pairs' }))
+    await user.click(await within(dialog).findByRole('button', { name: /Remove connection Taxi to Dinner/ }))
+    await user.click(within(dialog).getByRole('button', { name: /You owe: Taxi/ }))
+    await user.click(within(dialog).getByRole('button', { name: /owes you: Movie/ }))
+    await waitFor(() => expect(within(dialog).getByText(/Taxi .*is set against Movie/)).toBeInTheDocument())
+    await user.click(within(dialog).getByRole('button', { name: 'Reset to oldest first' }))
+    await waitFor(() => expect(within(dialog).getByText(/Taxi .*is set against Dinner/)).toBeInTheDocument())
+  })
+
+  it('blocks recording while old payments are unlinked', async () => {
     unassigned = [txnDto({ id: 9 })]
     wrap(<SettleForm friend={rahul} open onOpenChange={() => {}} />)
     const dialog = await screen.findByRole('dialog')
-    expect(await within(dialog).findByRole('button', { name: 'match them first' })).toBeInTheDocument()
-    expect(within(dialog).getByRole('alert')).toHaveTextContent(/not tied to a bill yet/)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/not tied to a bill yet/)
     expect(within(dialog).getByRole('button', { name: /Record/ })).toBeDisabled()
   })
 })
 
-describe('match wizard', () => {
-  it('matches a split they owe you with a bill you owe them', async () => {
+describe('connect screen', () => {
+  it('connects a bill they owe you with one you owe them in two taps', async () => {
     const user = userEvent.setup()
-    wrap(<MatchWizard friend={rahul} open onOpenChange={() => {}} />)
-    await user.click(await screen.findByRole('button', { name: /Dinner/ }))
-    await user.click(screen.getByRole('button', { name: /Taxi/ }))
-    await user.click(screen.getByRole('button', { name: /^Match INR|^Match ₹/ }))
+    wrap(<ConnectBills friend={rahul} open onOpenChange={() => {}} />)
+    await user.click(await screen.findByRole('button', { name: /owes you: Dinner/ }))
+    await user.click(screen.getByRole('button', { name: /You owe: Taxi/ }))
     await waitFor(() => expect(calls.find((c) => c.path === '/matches')).toBeTruthy())
     expect(calls.find((c) => c.path === '/matches')!.body).toMatchObject({ friendId: 11, owedToMeId: 31, owedByMeId: 33, amount: '100.00' })
+  })
+})
+
+describe('add-time offer', () => {
+  it('offers the friend’s open bills the other way and fills in the amount when one is ticked', async () => {
+    const user = userEvent.setup()
+    const seen: Record<number, string>[] = []
+    wrap(<ConnectOffer friendId={11} friendName="Rahul" wanted="they_owe_you" billAmount={150} value={{}} onChange={(v) => seen.push(v)} />)
+    expect(await screen.findByText(/Connect to something Rahul owes you\?/)).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'Connect to Dinner' }))
+    expect(seen.at(-1)).toEqual({ 31: '150.00' })
+  })
+
+  it('is hidden when there is nothing to connect to', async () => {
+    bills = [bill(33, 'Taxi', '2026-09-12', 'you_owe_them', 10000)]
+    wrap(<ConnectOffer friendId={11} friendName="Rahul" wanted="they_owe_you" billAmount={150} value={{}} onChange={() => {}} />)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByTestId('connect-offer')).toBeNull()
   })
 })
 
@@ -135,7 +191,7 @@ describe('deleting a bill with payments', () => {
     deleteFails = true
     wrap(<TxnDetailDrawer txn={split} open onOpenChange={() => {}} />)
     expect(await screen.findByText('Partly settled')).toBeInTheDocument()
-    expect(screen.getByText(/200\.00 left|₹200\.00 left/)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /200\.00 left/ })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Delete' }))
     await user.click((await screen.findAllByRole('button', { name: 'Delete' })).at(-1)!) // the confirm button of the dialog
     expect(await screen.findByText('Payments rest on this bill')).toBeInTheDocument()

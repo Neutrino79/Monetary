@@ -258,3 +258,8 @@ html.theme-fade *::after {
     stroke 300ms ease,
     box-shadow 300ms ease !important;
 }
+
+/* A bar segment for amounts that are connected to another bill (no money moved): diagonal stripes. */
+.stripe-connected {
+  background-image: repeating-linear-gradient(45deg, var(--ink-soft) 0 3px, var(--line-strong) 3px 6px);
+}

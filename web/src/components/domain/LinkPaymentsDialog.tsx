@@ -54,6 +54,7 @@ export function LinkPaymentsDialog({ friend, open, onOpenChange }: { friend: Fri
       title={`Link ${friend.name}'s earlier payments`}
       subtitle={payment ? `${payments.length} left to link` : "All payments are linked"}
       size="md"
+      fullOnMobile
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -90,10 +91,10 @@ export function LinkPaymentsDialog({ friend, open, onOpenChange }: { friend: Fri
               {bills.map((b) => {
                 const ticked = b.entryId in picked;
                 return (
-                  <li key={b.entryId} className="flex items-center gap-3 p-3">
+                  <li key={b.entryId} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 p-3">
                     <input
                       type="checkbox"
-                      className="h-4 w-4 shrink-0"
+                      className="h-[18px] w-[18px] shrink-0"
                       checked={ticked}
                       aria-label={`Paid ${b.description}`}
                       onChange={() =>
@@ -105,7 +106,7 @@ export function LinkPaymentsDialog({ friend, open, onOpenChange }: { friend: Fri
                         })
                       }
                     />
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 basis-40">
                       <div className="truncate text-[13.3px] font-semibold">{b.description}</div>
                       <div className="text-[12px] text-ink-faint">
                         {formatDate(b.date)} · {formatCurrency(b.remaining, true)} left
@@ -121,6 +122,9 @@ export function LinkPaymentsDialog({ friend, open, onOpenChange }: { friend: Fri
               })}
             </ul>
           )}
+          <div className="h-2 overflow-hidden rounded-full bg-line" aria-hidden="true">
+            <i className="block h-full bg-accent" style={{ width: `${target > 0 ? Math.min(100, (total / target) * 100) : 0}%` }} />
+          </div>
           <p className={`text-[12.5px] ${total === target ? "text-accent" : "text-ink-faint"}`}>
             Linked {formatCurrency(total / 100, true)} of {formatCurrency(payment.amount, true)}
           </p>

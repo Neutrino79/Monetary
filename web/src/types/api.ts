@@ -242,8 +242,24 @@ export interface SettlementInput {
   friendId: Id;
   accountId: Id;
   allocations: { billId: Id; amount: number }[];
+  /** Bills set against each other in the same step; with nothing left to pay `allocations` is empty. */
+  matches?: { owedToMeId: Id; owedByMeId: Id; amount: number }[];
   note?: string | null;
   date?: string;
+}
+
+/** Ask the server to work out one settlement over bills in both directions. */
+export interface SettlementPlanInput {
+  friendId: Id;
+  items: { billId: Id; amount?: number }[];
+  /** Omit for the default: oldest bills first. */
+  pairs?: { owedToMeId: Id; owedByMeId: Id; amount: number }[];
+}
+
+export interface SettlementPlanDto {
+  direction: "receive" | "pay" | "none"; currency: string; amountPoints: number; owedToMePoints: number; owedByMePoints: number;
+  pairs: { owedToMeId: Id; owedByMeId: Id; amountPoints: number }[];
+  allocations: { billId: Id; amountPoints: number }[];
 }
 
 export interface BillDto {

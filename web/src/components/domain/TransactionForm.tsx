@@ -8,13 +8,12 @@ import { DatePicker } from "@/components/ui/DatePicker";
 import { TagPicker } from "@/components/ui/TagPicker";
 import { Avatar } from "@/components/ui/primitives";
 import { useAccounts, useIncomeSources, useFriends, useDashboard, useTags } from "@/hooks/queries";
-import { useCreateTag, useCreateTransaction, useUpdateTransaction } from "@/hooks/mutations";
+import { useCreateMatch, useCreateTag, useCreateTransaction, useUpdateTransaction } from "@/hooks/mutations";
 import { useToast } from "@/components/ui/Toast";
 import { formatCurrency } from "@/lib/utils/format";
 import { today } from "@/lib/utils/clock";
 import { useLookups } from "@/hooks/useLookups";
-import { friendsService } from "@/lib/api/services/friendsService";
-import { MatchWizard } from "./MatchWizard";
+import { ConnectOffer } from "./ConnectOffer";
 import { ApiError } from "@/lib/api/errors";
 import { cn } from "@/lib/utils/cn";
 import { useFormErrors } from "@/lib/hooks/useFormErrors";
@@ -100,8 +99,15 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
     "*": [kind, description, date, amount, accountId, toAccountId, categoryId, payer, payerFriendId, checkedFriends, yourShare, friendShares],
   });
   const [saving, setSaving] = useState(false);
+  /** Optional connections for a new bill: friend id -> (open bill id -> amount to connect). */
+  const [connect, setConnect] = useState<Record<number, Record<number, string>>>({});
+  const createMatch = useCreateMatch();
+  // A different friend, payer or form means different bills to offer: start from nothing ticked.
+  useEffect(() => {
+    setConnect({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, payer, payerFriendId, checkedFriends.join(",")]);
   /** A split edit the server refused because payments or matches rest on it; asks before deleting them. */
-  const [matchTarget, setMatchTarget] = useState<{ friendId: number; billId: number } | null>(null);
   const [forcePrompt, setForcePrompt] = useState<{ message: string; retry: () => void } | null>(null);
 
   const editingType = editingTxn?.type;
@@ -170,25 +176,24 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
     }
   }
 
-  /**
-   * A new bill you owe a friend (or they owe you) can be set against bills the other way. This step is optional:
-   * the wizard opens only when the friend has such an open bill, and closing it skips matching.
-   */
-  async function offerMatching(bill: Transaction) {
-    const ids = bill.type === "fronted" ? [bill.friendId] : (bill.bill ?? []).map((b) => b.friendId);
-    for (const id of ids) {
-      if (id == null) continue;
+  /** Connect a just-added bill to the bills the user ticked in the add-time section (best effort, one by one). */
+  async function connectNewBill(bill: Transaction) {
+    const entries = Object.entries(connect).flatMap(([fid, byBill]) => Object.entries(byBill).map(([billId, amount]) => ({ friendId: Number(fid), billId: Number(billId), amount: Number(amount) })));
+    let failed = 0;
+    for (const c of entries) {
+      if (!(c.amount > 0)) continue;
       try {
-        const open = await friendsService.bills(id, true);
-        const wanted = bill.type === "fronted" ? "they_owe_you" : "you_owe_them";
-        if (open.some((b) => b.direction === wanted && b.remaining > 0)) {
-          setMatchTarget({ friendId: id, billId: bill.id });
-          return;
-        }
+        await createMatch.mutateAsync({
+          friendId: c.friendId,
+          owedToMeId: bill.type === "fronted" ? c.billId : bill.id,
+          owedByMeId: bill.type === "fronted" ? bill.id : c.billId,
+          amount: c.amount,
+        });
       } catch {
-        /* matching is optional; a failed lookup just skips it */
+        failed++;
       }
     }
+    if (entries.length > 0) toast.show(failed ? "Added, but some bills could not be connected. Use Connect on the friend's page." : "Connected.", { variant: failed ? "error" : "success" });
   }
 
   async function handleSubmit(removeLinked = false) {
@@ -252,7 +257,7 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
       toast.show(isEdit ? "Transaction updated." : "Transaction added.", { variant: "success" });
       onOpenChange(false);
       onSaved?.(result);
-      if (!isEdit && (result.type === "split" || result.type === "fronted")) void offerMatching(result);
+      if (!isEdit && (result.type === "split" || result.type === "fronted")) void connectNewBill(result);
     } catch (e) {
       if (isEdit && ApiError.isApiError(e) && e.isBillDependency) {
         setForcePrompt({ message: e.message, retry: () => handleSubmit(true) });
@@ -326,6 +331,7 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
       open={open}
       onOpenChange={onOpenChange}
       size="xl"
+      fullOnMobile
       title={modalTitle}
       subtitle={isEdit ? "Changes follow your current ledger mode." : "Record income, an expense, or a transfer. Say who paid and who shares it."}
       footer={
@@ -456,6 +462,28 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
                   </FormField>
                 )}
 
+                {!isEdit && friendPaid && payerFriendId !== "" && (
+                  <ConnectOffer
+                    friendId={payerFriendId}
+                    friendName={friendName(payerFriendId)}
+                    wanted="they_owe_you"
+                    billAmount={amountNum}
+                    value={connect[payerFriendId] ?? {}}
+                    onChange={(next) => setConnect({ [payerFriendId]: next })}
+                  />
+                )}
+                {!isEdit && splitting && checkedFriends.map((fid) => (
+                  <ConnectOffer
+                    key={fid}
+                    friendId={fid}
+                    friendName={friendName(fid)}
+                    wanted="you_owe_them"
+                    billAmount={parseFloat(friendShares[fid] ?? "") || 0}
+                    value={connect[fid] ?? {}}
+                    onChange={(next) => setConnect((c) => ({ ...c, [fid]: next }))}
+                  />
+                ))}
+
                 {friendPaid ? (
                   <div className="col-span-full rounded-[10px] border border-dashed border-line-strong px-3 py-2.5 text-[12.5px] text-ink-soft">
                     <b className="text-ink">Pay from:</b> not needed. {friendName(payerFriendId)} paid, so none of your accounts change. Enter only your own share.
@@ -539,12 +567,6 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
         }}
       />
     </Modal>
-      <MatchWizard
-        friend={friends.find((f) => f.id === matchTarget?.friendId) ?? null}
-        open={matchTarget !== null}
-        onOpenChange={(o) => !o && setMatchTarget(null)}
-        billId={matchTarget?.billId}
-      />
     </>
   );
 }

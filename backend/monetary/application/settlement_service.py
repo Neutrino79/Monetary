@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import uuid
 
-from monetary.application import bill_service, ledger_service
+from monetary.application import bill_service, ledger_service, match_service
 from monetary.application.edit_policies import get_edit_policy
 from monetary.application.posting_strategies import settlement as settlement_strategy
 from monetary.domain.enums import AccountType, EntryType
@@ -81,8 +81,11 @@ def _post_payment(conn, friend: dict, due: dict, account: dict, plan, *, entry_d
     return entries
 
 
-def create_settlement(conn, owner, *, friend_id, account_id, allocations, date_str=None, note=None) -> list[dict]:
-    """`allocations`: [(bill entry id, amount)]. Returns the settlement entries, one per bill."""
+def create_settlement(conn, owner, *, friend_id, account_id, allocations, date_str=None, note=None,
+                      matches=()) -> list[dict]:
+    """`allocations`: [(bill entry id, amount)]. `matches`: [(split id, friend-paid id, amount)], set against
+    each other first, in the same transaction, so the payment only covers what is left. With matches alone
+    (nothing left to pay) no money moves and no entries are returned. Returns the settlement entries."""
     friend, due = bill_service.require_friend(conn, friend_id)
     account = _require_real_account(conn, account_id)
     if account["currency_code"] != due["currency_code"]:
@@ -91,6 +94,13 @@ def create_settlement(conn, owner, *, friend_id, account_id, allocations, date_s
     if bill_service.unassigned_count(conn, due["id"]):
         raise ConflictError(f"{friend['name']} has earlier payments that are not tied to a bill yet. "
                             "Tie them to the bills they paid first, so each bill shows what is really left.")
+    if not allocations and not matches:
+        raise ValidationError("Choose at least one bill to settle.")
+    for to_me_id, by_me_id, amount_major in matches:
+        match_service.create_match(conn, owner, friend_id=friend_id, owed_to_me_id=to_me_id,
+                                   owed_by_me_id=by_me_id, amount_major=amount_major)
+    if not allocations:
+        return []
     plan = _plan(conn, friend, due, account["currency_code"], allocations)
     if date_str:
         for bill, _ in plan:
@@ -101,6 +111,87 @@ def create_settlement(conn, owner, *, friend_id, account_id, allocations, date_s
     entry_date = parse_local_to_utc_iso(date_str, owner["timezone"]) if date_str else utc_now_iso()
     return _post_payment(conn, friend, due, account, plan, entry_date=entry_date, note=note,
                          group=uuid.uuid4().hex[:12])
+
+
+def _auto_pairs(to_me: list[tuple[dict, int]], by_me: list[tuple[dict, int]]) -> list[tuple[int, int, int]]:
+    """Set what you owe against what they owe, oldest bill first on both sides."""
+    left_to_me = [[b["id"], amt] for b, amt in to_me]
+    pairs: list[tuple[int, int, int]] = []
+    for bill, amt in by_me:
+        need = amt
+        for slot in left_to_me:
+            if need <= 0:
+                break
+            take = min(need, slot[1])
+            if take > 0:
+                pairs.append((slot[0], bill["id"], take))
+                slot[1] -= take
+                need -= take
+    return pairs
+
+
+def plan_settlement(conn, owner, *, friend_id, items, pairs=None) -> dict:
+    """Work out one settlement over bills in both directions, without writing anything.
+
+    `items`: [(bill id, amount or None)]; None means everything left on the bill. `pairs`: optional
+    [(split id, friend-paid id, amount)] to use instead of the oldest-first pairing. Returns the pairs, the
+    net `direction` ("receive" they pay you / "pay" you pay them / "none") with its `amount_points`, and the
+    per-bill `allocations` the money pays after the pairs. If both directions still have something left
+    after the pairs, the choice is rejected: pair everything on the smaller side."""
+    friend, due = bill_service.require_friend(conn, friend_id)
+    if not items:
+        raise ValidationError("Choose at least one bill to settle.")
+    currency = due["currency_code"]
+    chosen: dict[int, tuple[dict, int]] = {}
+    for bill_id, amount_major in items:
+        if bill_id in chosen:
+            raise ValidationError(f"Bill {bill_id} appears more than once.")
+        bill = bills.get_bill(conn, bill_id, due["id"])
+        if bill is None:
+            raise ValidationError(f"Entry {bill_id} is not a split or friend-paid expense with {friend['name']}.")
+        left = bill_service.remaining(bill)
+        points = left if amount_major is None else Money.from_major_units(amount_major, currency).points
+        if points > left:
+            raise ConflictError(f"Only {Money(max(left, 0), currency)} is left on '{bill['description']}', "
+                                f"so {Money(points, currency)} can't be settled against it.")
+        if points <= 0:
+            raise ValidationError(f"Nothing is left on '{bill['description']}'.")
+        chosen[bill_id] = (bill, points)
+    ordered = sorted(chosen.values(), key=lambda t: (t[0]["entry_date"], t[0]["id"]))
+    to_me = [t for t in ordered if t[0]["entry_type"] == "SPLIT"]
+    by_me = [t for t in ordered if t[0]["entry_type"] == "FRONTED"]
+    if pairs is None:
+        use = _auto_pairs(to_me, by_me)
+    else:
+        use = []
+        for to_me_id, by_me_id, amount_major in pairs:
+            if to_me_id not in chosen or chosen[to_me_id][0]["entry_type"] != "SPLIT":
+                raise ValidationError(f"Entry {to_me_id} is not one of the chosen bills they owe you.")
+            if by_me_id not in chosen or chosen[by_me_id][0]["entry_type"] != "FRONTED":
+                raise ValidationError(f"Entry {by_me_id} is not one of the chosen bills you owe them.")
+            use.append((to_me_id, by_me_id, Money.from_major_units(amount_major, currency).points))
+    used: dict[int, int] = {}
+    for to_me_id, by_me_id, points in use:
+        used[to_me_id] = used.get(to_me_id, 0) + points
+        used[by_me_id] = used.get(by_me_id, 0) + points
+    for bill_id, points in used.items():
+        bill, amount = chosen[bill_id]
+        if points > amount:
+            raise ConflictError(f"'{bill['description']}' is set against more than "
+                                f"{Money(amount, currency)}, the amount you are settling on it.")
+    rest = {bid: chosen[bid][1] - used.get(bid, 0) for bid in chosen}
+    owed_to_me = sum(v for bid, v in rest.items() if chosen[bid][0]["entry_type"] == "SPLIT")
+    owed_by_me = sum(v for bid, v in rest.items() if chosen[bid][0]["entry_type"] == "FRONTED")
+    if owed_to_me and owed_by_me:
+        raise ValidationError("Set every bill on the smaller side against the other side first; money can only "
+                              "go one way in one payment.")
+    direction = "receive" if owed_to_me else "pay" if owed_by_me else "none"
+    return {
+        "direction": direction, "currency": currency, "amount_points": owed_to_me or owed_by_me,
+        "owed_to_me_points": sum(a for b, a in to_me), "owed_by_me_points": sum(a for b, a in by_me),
+        "pairs": [{"owed_to_me_id": a, "owed_by_me_id": b, "amount_points": p} for a, b, p in use],
+        "allocations": [{"bill_id": bid, "amount_points": v} for bid, v in rest.items() if v > 0],
+    }
 
 
 def list_settlements(conn, friend_id=None) -> list[dict]:

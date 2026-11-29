@@ -126,6 +126,18 @@ export interface Bill extends BillStatus {
   currency: string;
 }
 
+/** The server's answer for a settlement over bills in both directions (amounts in major units). */
+export interface SettlementPlan {
+  direction: "receive" | "pay" | "none";
+  currency: string;
+  /** The one net payment; 0 when the bills only cancel each other. */
+  amount: number;
+  owedToMe: number;
+  owedByMe: number;
+  pairs: { owedToMeId: Id; owedByMeId: Id; amount: number }[];
+  allocations: { billId: Id; amount: number }[];
+}
+
 /** Part of a bill you owe a friend set against a split they owe you. No money moves. */
 export interface BillMatch {
   id: Id;

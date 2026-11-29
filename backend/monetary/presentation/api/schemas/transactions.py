@@ -147,12 +147,54 @@ class AllocationIn(ApiModel):
     amount: str = Field(description="Major units, at most what is left on that bill")
 
 
+class PairIn(ApiModel):
+    owed_to_me_id: int = Field(description="A split: the friend owes you")
+    owed_by_me_id: int = Field(description="A friend-paid expense: you owe the friend")
+    amount: str
+
+
 class SettlementCreate(ApiModel):
     friend_id: int
     account_id: int = Field(description="The account the money goes into (they pay you) or comes out of (you pay them)")
-    allocations: list[AllocationIn] = Field(min_length=1, description="The bills this payment settles, one direction only")
+    allocations: list[AllocationIn] = Field(
+        default_factory=list, description="The bills this payment settles, one direction only; may be empty when "
+                                          "`matches` already cover everything")
+    matches: list[PairIn] = Field(default_factory=list, description="Bills set against each other first, in the "
+                                                                    "same transaction as the payment")
     date: str | None = None
     note: str | None = Field(default=None, max_length=2000)
+
+
+class SettlementPlanItem(ApiModel):
+    bill_id: int
+    amount: str | None = Field(default=None, description="Major units; omit for everything left on the bill")
+
+
+class SettlementPlanRequest(ApiModel):
+    friend_id: int
+    items: list[SettlementPlanItem] = Field(min_length=1)
+    pairs: list[PairIn] | None = Field(default=None, description="Omit for oldest-first pairing")
+
+
+class PlanPairOut(ApiModel):
+    owed_to_me_id: int
+    owed_by_me_id: int
+    amount_points: int
+
+
+class PlanAllocationOut(ApiModel):
+    bill_id: int
+    amount_points: int
+
+
+class SettlementPlanOut(ApiModel):
+    direction: str = Field(description="receive (they pay you), pay (you pay them) or none (pairs only)")
+    currency: str
+    amount_points: int
+    owed_to_me_points: int
+    owed_by_me_points: int
+    pairs: list[PlanPairOut]
+    allocations: list[PlanAllocationOut]
 
 
 class SettlementEdit(ApiModel):

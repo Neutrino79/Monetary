@@ -13,7 +13,7 @@ import { useToast } from "@/components/ui/Toast";
 import { formatCurrency, formatDate } from "@/lib/utils/format";
 import { TransactionForm } from "./TransactionForm";
 import { SettleForm } from "./SettleForm";
-import { MatchWizard } from "./MatchWizard";
+import { ConnectBills } from "./ConnectBills";
 import { LinkPaymentsDialog } from "./LinkPaymentsDialog";
 import { Textarea } from "@/components/ui/form";
 import { ArrowLeft, ChevronRight, Trash2 } from "lucide-react";
@@ -328,8 +328,18 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange }: { txn: Transa
                         {b.status === "paid" ? "Settled" : b.status === "partial" ? "Partly settled" : "Unpaid"}
                       </span>
                     </div>
-                    <div className="mt-1 text-[12px] text-ink-faint">
-                      {formatCurrency(b.amount, true)} · paid {formatCurrency(b.paid, true)} · matched {formatCurrency(b.matched, true)} · <b>{formatCurrency(b.remaining, true)} left</b>
+                    <div
+                      className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-line"
+                      role="img"
+                      aria-label={`${formatCurrency(b.paid, true)} paid, ${formatCurrency(b.matched, true)} connected, ${formatCurrency(b.remaining, true)} left`}
+                    >
+                      <i className="stripe-connected" style={{ width: `${b.amount > 0 ? (b.matched / b.amount) * 100 : 0}%` }} />
+                      <i className="bg-accent" style={{ width: `${b.amount > 0 ? (b.paid / b.amount) * 100 : 0}%` }} />
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-faint">
+                      <span className="flex items-center gap-1.5"><i className="stripe-connected inline-block h-2 w-4 rounded-full" />Connected <b className="ledger-figure text-ink">{formatCurrency(b.matched, true)}</b></span>
+                      <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-4 rounded-full bg-accent" />Paid <b className="ledger-figure text-ink">{formatCurrency(b.paid, true)}</b></span>
+                      <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-4 rounded-full bg-line" />Left <b className="ledger-figure text-ink">{formatCurrency(b.remaining, true)}</b></span>
                     </div>
                     {b.remaining > 0 && f && (
                       <div className="mt-2 flex gap-2">
@@ -337,7 +347,7 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange }: { txn: Transa
                           {txn.type === "split" ? "Record payment" : `Pay back ${f.name}`}
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => { setSettleFriendId(f.id); setMatchOpen(true); }}>
-                          Match
+                          Connect
                         </Button>
                       </div>
                     )}
@@ -525,7 +535,7 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange }: { txn: Transa
       {(txn.type === "split" || txn.type === "fronted") && friends.length > 0 && (
         <>
           <SettleForm friend={settleFriend ?? null} open={settleOpen} onOpenChange={setSettleOpen} billId={txn.id} />
-          <MatchWizard friend={settleFriend ?? null} open={matchOpen} onOpenChange={setMatchOpen} billId={txn.id} />
+          <ConnectBills friend={settleFriend ?? null} open={matchOpen} onOpenChange={setMatchOpen} />
         </>
       )}
       {txn.type === "settlement" && friend && (

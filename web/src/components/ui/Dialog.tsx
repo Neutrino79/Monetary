@@ -13,7 +13,8 @@ interface BaseProps {
   footer?: ReactNode;
 }
 
-export function Modal({ open, onOpenChange, title, subtitle, children, footer, size = "md" }: BaseProps & { size?: "sm" | "md" | "lg" | "xl" }) {
+/** `fullOnMobile` makes the dialog fill the screen on a phone (a long form or a picture that needs the room). */
+export function Modal({ open, onOpenChange, title, subtitle, children, footer, size = "md", fullOnMobile = false }: BaseProps & { size?: "sm" | "md" | "lg" | "xl"; fullOnMobile?: boolean }) {
   const sizeClass = { sm: "max-w-[400px]", md: "max-w-[560px]", lg: "max-w-[760px]", xl: "max-w-[900px]" }[size];
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -24,6 +25,7 @@ export function Modal({ open, onOpenChange, title, subtitle, children, footer, s
             "fixed left-1/2 top-1/2 z-[81] w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-paper-raised shadow-2xl flex flex-col max-h-[92vh]",
             "data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=closed]:zoom-out-95",
             sizeClass,
+            fullOnMobile && "max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none",
           )}
         >
           <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
@@ -38,7 +40,7 @@ export function Modal({ open, onOpenChange, title, subtitle, children, footer, s
             </Dialog.Close>
           </div>
           <div className="flex-1 overflow-y-auto p-5">{children}</div>
-          {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-4">{footer}</div>}
+          {footer && <div className={cn("flex justify-end gap-2 border-t border-line px-5 py-4", fullOnMobile && "max-sm:flex-wrap max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]")}>{footer}</div>}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

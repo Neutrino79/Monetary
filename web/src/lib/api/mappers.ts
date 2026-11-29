@@ -6,9 +6,9 @@
  * remains the authority for every calculation.
  */
 import type {
-  Account, BudgetStatus, CashflowPoint, SpendingPace, Category, CategoryTotal, Dashboard, Bill, BillMatch, BillStatus, Friend, FriendBalance, Page, StatementRow, Transaction, TransactionGroup, User,
+  Account, BudgetStatus, CashflowPoint, SpendingPace, Category, CategoryTotal, Dashboard, Bill, BillMatch, BillStatus, SettlementPlan, Friend, FriendBalance, Page, StatementRow, Transaction, TransactionGroup, User,
 } from "@/types";
-import type { AccountDto, BillDto, CategoryDto, MatchDto, FriendDto, MoneyDto, OwnerDto, PageDto, TransactionDto, TransactionGroupDto } from "@/types/api";
+import type { AccountDto, BillDto, CategoryDto, MatchDto, FriendDto, MoneyDto, OwnerDto, SettlementPlanDto, PageDto, TransactionDto, TransactionGroupDto } from "@/types/api";
 import { colorForId } from "@/lib/utils/entityVisuals";
 import { initialsOf } from "@/lib/utils/format";
 
@@ -182,3 +182,10 @@ export function toSpendingPace(d: SpendingPaceDto): SpendingPace {
     },
   };
 }
+
+export const toPlan = (p: SettlementPlanDto): SettlementPlan => ({
+  direction: p.direction, currency: p.currency, amount: p.amountPoints / 100, owedToMe: p.owedToMePoints / 100,
+  owedByMe: p.owedByMePoints / 100,
+  pairs: p.pairs.map((x) => ({ owedToMeId: x.owedToMeId, owedByMeId: x.owedByMeId, amount: x.amountPoints / 100 })),
+  allocations: p.allocations.map((x) => ({ billId: x.billId, amount: x.amountPoints / 100 })),
+});

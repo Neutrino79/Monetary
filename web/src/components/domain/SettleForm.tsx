@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { ArrowLeftRight } from "lucide-react";
 import type { Bill, Friend } from "@/types";
-import { useAccounts, useFriendBills, useUnassignedPayments } from "@/hooks/queries";
+import type { SettlementPlanInput } from "@/types/api";
+import { useAccounts, useFriendBills, usePlanSettlement, useUnassignedPayments } from "@/hooks/queries";
 import { useSettleFriend } from "@/hooks/mutations";
 import { ApiError } from "@/lib/api/errors";
 import { useToast } from "@/components/ui/Toast";
@@ -9,21 +11,21 @@ import { Modal } from "@/components/ui/Dialog";
 import { Select, AmountInput, Textarea, FormField } from "@/components/ui/form";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { LinkPaymentsDialog } from "@/components/domain/LinkPaymentsDialog";
-import { MatchWizard } from "@/components/domain/MatchWizard";
+import { PairBoard, type BoardPair } from "@/components/domain/PairBoard";
 import { formatCurrency, formatDate } from "@/lib/utils/format";
 import { today } from "@/lib/utils/clock";
 import { useFormErrors } from "@/lib/hooks/useFormErrors";
 
-type Direction = Bill["direction"];
+type Pair = { owedToMeId: number; owedByMeId: number; amount: number };
 
 const cents = (n: number) => Math.round(n * 100);
 const fromCents = (c: number) => (c / 100).toFixed(2);
 
 /**
- * Settle up with a friend by bill: tick the splits they are paying (or the expenses you are paying back), and
- * each gets an amount, at most what is left on it. Payments go one direction at a time; to net a bill you owe
- * against one they owe, match them first. "Fill amount" ticks bills oldest first for a lump sum.
- * `billId` pre-ticks one bill (e.g. from its detail view).
+ * Settle up with a friend, "together": tick every bill you want to clear, whichever way it goes. Bills you owe
+ * are set against bills they owe (oldest first, always shown, editable with "Edit pairs"), so only the
+ * difference is paid. The server works out the pairs and the net (`/settlements/plan`); this form only shows
+ * it and sends it back, creating the connections and the payment in one step. `billId` pre-ticks one bill.
  */
 export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Friend | null; open: boolean; onOpenChange: (o: boolean) => void; billId?: number }) {
   const { data: accounts = [] } = useAccounts();
@@ -31,15 +33,15 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
   const { data: unassigned = [] } = useUnassignedPayments(open ? friend?.id : undefined);
   const settle = useSettleFriend();
   const toast = useToast();
-  const [direction, setDirection] = useState<Direction>("they_owe_you");
   const [picked, setPicked] = useState<Record<number, string>>({});
-  const [fill, setFill] = useState("");
+  /** Pairs the user chose by hand; null means "oldest first" as the server works it out. */
+  const [custom, setCustom] = useState<Pair[] | null>(null);
+  const [editPairs, setEditPairs] = useState(false);
   const [accountId, setAccountId] = useState<number | "">("");
   const [date, setDate] = useState(today());
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
-  const [matchOpen, setMatchOpen] = useState(false);
   const { errors, setErrors } = useFormErrors({ account: accountId, amount: picked, "*": [accountId, picked, date] });
 
   const firstAccountId = accounts.find((a) => a.isActive && a.accountType !== "LIABILITY")?.id ?? "";
@@ -49,41 +51,49 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
   );
   const theirs = bills.filter((b) => b.direction === "they_owe_you");
   const yours = bills.filter((b) => b.direction === "you_owe_them");
-  const shown = direction === "they_owe_you" ? theirs : yours;
-  const other = direction === "they_owe_you" ? yours : theirs;
+  const byId = new Map(bills.map((b) => [b.entryId, b]));
 
-  // Reset when opened; start in the direction of the chosen bill, else of whichever side has bills.
+  // Reset when opened.
   useEffect(() => {
     if (!open) return;
     setAccountId(firstAccountId);
     setDate(today());
     setNote("");
-    setFill("");
+    setCustom(null);
+    setEditPairs(false);
     setErrors({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, friend?.id, firstAccountId]);
 
+  // Pre-tick the chosen bill once the bills are in.
   useEffect(() => {
     if (!open || isLoading) return;
     const target = billId != null ? bills.find((b) => b.entryId === billId) : undefined;
-    const dir: Direction = target?.direction ?? (theirs.length > 0 ? "they_owe_you" : "you_owe_them");
-    setDirection(dir);
     setPicked(target ? { [target.entryId]: fromCents(cents(target.remaining)) } : {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, isLoading, friend?.id, billId, allBills.length]);
 
+  const items = bills
+    .filter((b) => b.entryId in picked)
+    .map((b) => ({ bill: b, amount: Number(picked[b.entryId]) }));
+  const valid = items.length > 0 && items.every(({ bill, amount }) => amount > 0 && cents(amount) <= cents(bill.remaining));
+  const planInput: SettlementPlanInput | null = open && friend && valid
+    ? { friendId: friend.id, items: items.map(({ bill, amount }) => ({ billId: bill.entryId, amount })), pairs: custom ?? undefined }
+    : null;
+  const planQuery = usePlanSettlement(planInput);
+  const plan = planInput ? planQuery.data : undefined;
+  const planError = planInput && planQuery.isError ? (planQuery.error instanceof Error ? planQuery.error.message : "Could not work this out.") : null;
+  const settled = plan != null && !planQuery.isPlaceholderData && !planQuery.isFetching && !planError;
+
   if (!friend) return null;
 
-  const total = shown.reduce((sum, b) => sum + (b.entryId in picked ? cents(Number(picked[b.entryId]) || 0) : 0), 0);
-
-  function switchDirection(next: Direction) {
-    setDirection(next);
-    setPicked({});
-    setFill("");
-    setErrors({});
-  }
+  const pairs: Pair[] = custom ?? plan?.pairs ?? [];
+  const pickedAmount = (id: number) => cents(Number(picked[id]) || 0);
+  const used = (id: number) => pairs.reduce((sum, p) => sum + (p.owedToMeId === id || p.owedByMeId === id ? cents(p.amount) : 0), 0);
+  const freeOf = (b: Bill) => Math.max(0, pickedAmount(b.entryId) - used(b.entryId)) / 100;
 
   function toggle(b: Bill) {
+    setCustom(null);
     setPicked((p) => {
       const next = { ...p };
       if (b.entryId in next) delete next[b.entryId];
@@ -92,35 +102,24 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
     });
   }
 
-  /** A lump sum: tick bills oldest first until it is used up. */
-  function applyFill(value: string) {
-    setFill(value);
-    let left = cents(Number(value) || 0);
-    const next: Record<number, string> = {};
-    for (const b of shown) {
-      if (left <= 0) break;
-      const take = Math.min(left, cents(b.remaining));
-      next[b.entryId] = fromCents(take);
-      left -= take;
-    }
-    setPicked(next);
-  }
+  const boardBill = (b: Bill) => ({ id: b.entryId, description: b.description, date: b.date, capacity: freeOf(b) });
+  const boardPairs: BoardPair[] = pairs.map((p, i) => ({ key: `${p.owedToMeId}-${p.owedByMeId}-${i}`, ...p }));
+  const tickedTheirs = items.filter((i) => i.bill.direction === "they_owe_you").map((i) => i.bill);
+  const tickedYours = items.filter((i) => i.bill.direction === "you_owe_them").map((i) => i.bill);
+  const bothWays = tickedTheirs.length > 0 && tickedYours.length > 0;
+
+  const name = (id: number) => byId.get(id)?.description ?? "bill";
+  const money = (n: number) => formatCurrency(n, true);
 
   async function submit() {
+    if (!plan) return;
     if (accountId === "") return setErrors({ account: "Select an account." });
-    const allocations = shown
-      .filter((b) => b.entryId in picked)
-      .map((b) => ({ billId: b.entryId, amount: Number(picked[b.entryId]) }));
-    if (allocations.length === 0) return setErrors({ amount: "Tick at least one bill." });
-    for (const a of allocations) {
-      const b = shown.find((x) => x.entryId === a.billId)!;
-      if (!(a.amount > 0)) return setErrors({ amount: `Enter an amount for “${b.description}”.` });
-      if (cents(a.amount) > cents(b.remaining)) return setErrors({ amount: `Only ${formatCurrency(b.remaining, true)} is left on “${b.description}”.` });
-    }
     setSaving(true);
     try {
-      await settle.mutateAsync({ friendId: friend!.id, accountId, allocations, note: note.trim() || null, date });
-      toast.show("Payment recorded.", { variant: "success" });
+      await settle.mutateAsync({
+        friendId: friend!.id, accountId, allocations: plan.allocations, matches: plan.pairs, note: note.trim() || null, date,
+      });
+      toast.show(plan.amount > 0 ? "Payment recorded." : "Bills connected.", { variant: "success" });
       onOpenChange(false);
     } catch (e) {
       const message = e instanceof Error ? e.message : "Something went wrong.";
@@ -132,7 +131,49 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
   }
 
   const blocked = unassigned.length > 0;
-  const receive = direction === "they_owe_you";
+  const receive = plan?.direction === "receive";
+  const connectOnly = plan?.direction === "none";
+  const label = !plan ? "Record payment" : connectOnly ? "Connect bills" : `Record ${money(plan.amount)}`;
+
+  const group = (title: string, list: Bill[], tone: "warn" | "accent") =>
+    list.length === 0 ? null : (
+      <div className="overflow-hidden rounded-xl border border-line">
+        <div className={`flex justify-between gap-3 px-4 py-2.5 text-[11.5px] font-bold uppercase tracking-wide ${tone === "warn" ? "bg-warn-soft text-warn" : "bg-accent-soft text-accent"}`}>
+          <span>{title}</span>
+          <span className="ledger-figure normal-case tracking-normal text-ink">{money(list.reduce((s, b) => s + b.remaining, 0))} open</span>
+        </div>
+        <ul className="divide-y divide-line">
+          {list.map((b) => {
+            const ticked = b.entryId in picked;
+            return (
+              <li key={b.entryId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5">
+                <label className="flex min-h-11 min-w-0 flex-1 basis-48 cursor-pointer items-center gap-3">
+                  <input type="checkbox" className="h-[18px] w-[18px] shrink-0" checked={ticked} onChange={() => toggle(b)} aria-label={`Settle ${b.description}`} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13.5px] font-semibold">{b.description}</span>
+                    <span className="block text-[12px] text-ink-faint">
+                      {formatDate(b.date)}{b.direction === "you_owe_them" ? " · they paid" : ""}
+                      {b.paid + b.matched > 0 ? ` · ${money(b.remaining)} left of ${money(b.amount)}` : ""}
+                    </span>
+                  </span>
+                </label>
+                {ticked ? (
+                  <div className="w-28 shrink-0">
+                    <AmountInput
+                      value={picked[b.entryId]}
+                      onChange={(e) => { setCustom(null); setPicked((p) => ({ ...p, [b.entryId]: e.target.value })); }}
+                      aria-label={`Amount for ${b.description}`}
+                    />
+                  </div>
+                ) : (
+                  <span className="ledger-figure shrink-0 text-[13.5px] font-bold text-ink-soft">{money(b.remaining)}</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
 
   return (
     <>
@@ -140,15 +181,16 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
         open={open}
         onOpenChange={onOpenChange}
         title={`Settle up with ${friend.name}`}
-        subtitle={isLoading ? undefined : bills.length === 0 ? "Nothing left to settle" : "Choose the bills this payment is for"}
-        size="md"
+        subtitle={isLoading ? undefined : bills.length === 0 ? "Nothing left to settle" : "Tick what you are clearing today, whichever way it goes"}
+        size="lg"
+        fullOnMobile
         footer={
           <>
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button onClick={submit} disabled={saving || blocked || total <= 0}>
-              {saving ? "Recording…" : total > 0 ? `Record ${formatCurrency(total / 100, true)}` : "Record payment"}
+            <Button onClick={submit} disabled={saving || blocked || !settled}>
+              {saving ? "Recording…" : label}
             </Button>
           </>
         }
@@ -165,95 +207,119 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
             </div>
           )}
 
-          {theirs.length > 0 && yours.length > 0 && (
-            <div className="flex gap-2" role="group" aria-label="Direction">
-              <Button variant={receive ? "primary" : "secondary"} size="sm" onClick={() => switchDirection("they_owe_you")}>
-                {friend.name} pays you
-              </Button>
-              <Button variant={!receive ? "primary" : "secondary"} size="sm" onClick={() => switchDirection("you_owe_them")}>
-                You pay {friend.name}
-              </Button>
-            </div>
-          )}
-
-          {shown.length > 0 && (
-            <FormField label="Fill amount (optional)" hint="Ticks the oldest bills first until this is used up.">
-              <AmountInput value={fill} onChange={(e) => applyFill(e.target.value)} placeholder="0.00" aria-label="Fill amount" />
+          {isLoading ? (
+            <p className="text-[13px] text-ink-faint">Loading bills…</p>
+          ) : bills.length === 0 ? (
+            <p className="text-[13px] text-ink-faint">No open bills.</p>
+          ) : (
+            <FormField label="Bills" error={errors.amount} hint="Bills in opposite directions are set against each other, so only the difference is paid.">
+              <div className="flex flex-col gap-3">
+                {group(`${friend.name} owes you`, theirs, "accent")}
+                {group(`You owe ${friend.name}`, yours, "warn")}
+              </div>
             </FormField>
           )}
 
-          <FormField label={receive ? "Bills they are paying" : "Bills you are paying"} error={errors.amount}>
-            {isLoading ? (
-              <p className="text-[13px] text-ink-faint">Loading bills…</p>
-            ) : shown.length === 0 ? (
-              <p className="text-[13px] text-ink-faint">No open bills in this direction.</p>
-            ) : (
-              <ul className="divide-y divide-dashed divide-line rounded-xl border border-line">
-                {shown.map((b) => {
-                  const ticked = b.entryId in picked;
-                  return (
-                    <li key={b.entryId} className="flex items-center gap-3 p-3">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 shrink-0"
-                        checked={ticked}
-                        onChange={() => toggle(b)}
-                        aria-label={`Settle ${b.description}`}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13.3px] font-semibold">{b.description}</div>
-                        <div className="text-[12px] text-ink-faint">
-                          {formatDate(b.date)} · {formatCurrency(b.remaining, true)} left{b.paid + b.matched > 0 ? ` of ${formatCurrency(b.amount, true)}` : ""}
-                        </div>
-                      </div>
-                      {ticked && (
-                        <div className="w-28 shrink-0">
-                          <AmountInput
-                            value={picked[b.entryId]}
-                            onChange={(e) => setPicked((p) => ({ ...p, [b.entryId]: e.target.value }))}
-                            aria-label={`Amount for ${b.description}`}
-                          />
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </FormField>
+          {plan && (
+            <div className="rounded-2xl bg-ink px-5 py-4 text-paper" aria-live="polite">
+              <div className="flex items-end justify-between gap-4">
+                <div>
+                  <div className="text-[13px] opacity-80">{connectOnly ? "Nothing to pay" : receive ? `${friend.name} pays you` : `You pay ${friend.name}`}</div>
+                  <div className="ledger-figure text-[30px] font-bold leading-tight">{money(plan.amount)}</div>
+                </div>
+                {bothWays && (
+                  <div className="ledger-figure text-right text-[13px] leading-relaxed opacity-90">
+                    {money(plan.owedToMe)} {friend.name} owes
+                    <br />− {money(plan.owedByMe)} you owe
+                    <br />
+                    <b>= {money(Math.abs(plan.owedToMe - plan.owedByMe))} {plan.owedToMe >= plan.owedByMe ? "to receive" : "to pay"}</b>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          {planError && <p role="alert" className="rounded-xl bg-danger-soft p-3 text-[13px] text-danger">{planError}</p>}
 
-          {other.length > 0 && (
-            <p className="text-[12px] text-ink-faint">
-              {friend.name} also has {other.length} bill{other.length === 1 ? "" : "s"} the other way. To net them against each other,{" "}
-              <button type="button" className="font-semibold text-accent underline" onClick={() => setMatchOpen(true)}>
-                match them first
-              </button>
-              .
-            </p>
+          {plan && (pairs.length > 0 || bothWays) && (
+            <div className="rounded-xl border border-line p-3">
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper-sunken" aria-hidden="true">
+                  <ArrowLeftRight size={15} />
+                </span>
+                <p className="min-w-0 flex-1 text-[13.5px] leading-relaxed">
+                  {pairs.length > 0 && (
+                    <>
+                      <b>
+                        {pairs.map((p) => `${name(p.owedByMeId)} ${money(p.amount)} is set against ${name(p.owedToMeId)} ${money(p.amount)}`).join("; ")}
+                      </b>{" "}
+                      (oldest first unless you change it), so no separate payment is needed for that part.{" "}
+                    </>
+                  )}
+                  {plan.allocations.length > 0 && (
+                    <>
+                      The {money(plan.amount)} then pays {plan.allocations.map((a) => `${name(a.billId)} ${money(a.amount)}`).join(" and ")}.
+                    </>
+                  )}
+                </p>
+                {bothWays && (
+                  <Button size="sm" variant="ghost" className="min-h-11 shrink-0" onClick={() => setEditPairs((v) => !v)} aria-expanded={editPairs}>
+                    {editPairs ? "Hide pairs" : "Edit pairs"}
+                  </Button>
+                )}
+              </div>
+            </div>
           )}
 
-          <FormField label={receive ? "Deposit to account" : "Pay from account"} error={errors.account}>
-            <Select value={accountId} onChange={(e) => setAccountId(e.target.value === "" ? "" : Number(e.target.value))}>
-              <option value="" disabled>
-                Select account…
-              </option>
-              {accounts.filter((a) => a.isActive).map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
+          {bothWays && editPairs && (
+            <div className="rounded-2xl border-2 border-accent bg-accent-soft/40 p-4">
+              <div className="mb-2 flex items-baseline justify-between gap-3">
+                <span className="text-[15px] font-bold">Pairs</span>
+                <button type="button" className="min-h-11 text-[13px] font-semibold underline" onClick={() => setCustom(null)}>
+                  Reset to oldest first
+                </button>
+              </div>
+              <PairBoard
+                friendName={friend.name}
+                youOwe={tickedYours.map(boardBill)}
+                theyOwe={tickedTheirs.map(boardBill)}
+                pairs={boardPairs}
+                maxFor={(p) => {
+                  const toMe = byId.get(p.owedToMeId);
+                  const byMe = byId.get(p.owedByMeId);
+                  return p.amount + Math.min(toMe ? freeOf(toMe) : 0, byMe ? freeOf(byMe) : 0);
+                }}
+                onAdd={(toMe, byMe, amount) => setCustom([...pairs, { owedToMeId: toMe, owedByMeId: byMe, amount }])}
+                onChange={(p, amount) => setCustom(pairs.map((x, i) => (`${x.owedToMeId}-${x.owedByMeId}-${i}` === p.key ? { ...x, amount } : x)))}
+                onRemove={(p) => setCustom(pairs.filter((x, i) => `${x.owedToMeId}-${x.owedByMeId}-${i}` !== p.key))}
+              />
+            </div>
+          )}
+
+          {!connectOnly && (
+            <FormField label={receive ? "Deposit to account" : "Pay from account"} error={errors.account}>
+              <Select value={accountId} onChange={(e) => setAccountId(e.target.value === "" ? "" : Number(e.target.value))}>
+                <option value="" disabled>
+                  Select account…
                 </option>
-              ))}
-            </Select>
-          </FormField>
+                {accounts.filter((a) => a.isActive).map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          )}
           <FormField label="Date">
             <DatePicker max={today()} value={date} onChange={setDate} />
           </FormField>
-          <FormField label="Note (optional)">
-            <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
-          </FormField>
+          {!connectOnly && (
+            <FormField label="Note (optional)">
+              <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+            </FormField>
+          )}
         </div>
       </Modal>
       <LinkPaymentsDialog friend={friend} open={linkOpen} onOpenChange={setLinkOpen} />
-      <MatchWizard friend={friend} open={matchOpen} onOpenChange={setMatchOpen} />
     </>
   );
 }
