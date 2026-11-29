@@ -153,14 +153,14 @@ describe('refunds on a purchase', () => {
     expect(await screen.findByText('₹200.00 of ₹500.00 refunded')).toBeInTheDocument()
   })
 
-  it('has no Back or Cancel on a first-level drawer with no parent', async () => {
+  it('has no Back arrow on a first-level drawer with no parent', async () => {
     open()
     await screen.findByText('₹200.00 of ₹500.00 refunded')
     expect(screen.queryByRole('button', { name: /^Back/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
   })
 
-  it('Back names the page it returns to, and Cancel closes everything at once', async () => {
+  it('The back arrow names the page it returns to', async () => {
     open(purchase, { label: 'statement with Rahul', onCloseAll: vi.fn() })
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /Refund — Headphones and case/ }))
@@ -170,7 +170,7 @@ describe('refunds on a purchase', () => {
     expect(await screen.findByText('₹200.00 of ₹500.00 refunded')).toBeInTheDocument()
   })
 
-  it('opened from another drawer: Back closes only this one, Cancel closes both', async () => {
+  it('opened from another drawer: Back closes only this one, the cross closes both', async () => {
     const onCloseAll = vi.fn()
     const onOpenChange = open(purchase, { label: 'statement with Rahul', onCloseAll })
     const u = userEvent.setup()
@@ -179,17 +179,17 @@ describe('refunds on a purchase', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
     expect(onCloseAll).not.toHaveBeenCalled()
     onOpenChange.mockClear()
-    await u.click(screen.getByRole('button', { name: 'Cancel' }))
+    await u.click(screen.getByRole('button', { name: 'Close' }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
     expect(onCloseAll).toHaveBeenCalledTimes(1)
   })
 
-  it('Cancel from deep in the trail closes the whole stack', async () => {
+  it('the cross from deep in the trail closes the whole stack', async () => {
     const onCloseAll = vi.fn()
     const onOpenChange = open(purchase, { label: 'statement with Rahul', onCloseAll })
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /Refund — Headphones and case/ }))
-    await u.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await u.click(await screen.findByRole('button', { name: 'Close' }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
     expect(onCloseAll).toHaveBeenCalledTimes(1)
   })

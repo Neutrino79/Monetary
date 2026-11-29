@@ -17,7 +17,7 @@ import { SettleForm } from "./SettleForm";
 import { ConnectBills } from "./ConnectBills";
 import { LinkPaymentsDialog } from "./LinkPaymentsDialog";
 import { Textarea } from "@/components/ui/form";
-import { ArrowLeft, ChevronRight, Trash2 } from "lucide-react";
+import { ChevronRight, Trash2 } from "lucide-react";
 import { RefundEditForm, RefundForm } from "./RefundForms";
 import { summariseRefunds } from "@/lib/utils/refunds";
 
@@ -227,25 +227,16 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
     <>
       <Drawer
         open={open}
-        onOpenChange={onOpenChange}
+        onOpenChange={(o) => (o ? onOpenChange(o) : cancelAll())}
+        back={backTarget ? { label: backLabel, onClick: goBack } : undefined}
         title={txn.description}
         hideTitle
         eyebrow="Transaction"
         footer={
-          backTarget || editable || isRefund || canRefund || deletable ? (
-            <div className="flex w-full flex-wrap items-center gap-x-1 gap-y-2">
-              {backTarget && (
-                <div className="flex gap-1 [&>*]:min-h-11 [&>*]:px-3">
-                  <Button variant="ghost" aria-label={backLabel} title={backLabel} onClick={goBack}>
-                    <ArrowLeft size={15} aria-hidden="true" /> Back
-                  </Button>
-                  <Button variant="ghost" onClick={cancelAll}>
-                    Cancel
-                  </Button>
-                </div>
-              )}
+          editable || isRefund || canRefund || deletable ? (
+            <div className="flex w-full gap-2">
               {(editable || isRefund || canRefund || deletable) && (
-                <div className="ml-auto flex min-w-0 flex-1 gap-2 [&>*]:min-h-11 [&>*]:flex-1 sm:flex-none sm:[&>*]:flex-none">
+                <div className="ml-auto flex min-w-0 flex-1 gap-2 [&>*]:flex-1 sm:flex-none sm:[&>*]:flex-none">
                   {(editable || isRefund) && <Button title={dependentNote ?? undefined} onClick={() => (isRefund ? setRefundEditOpen(true) : setEditOpen(true))}>{isRefund ? "Edit refund" : "Edit"}</Button>}
                   {canRefund && (
                     <Button variant="secondary" disabled={fullyRefunded} onClick={() => setRefundOpen(true)}>
