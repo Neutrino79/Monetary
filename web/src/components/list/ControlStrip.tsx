@@ -199,7 +199,7 @@ export function StripGroup({ value, options, onChange }: { value: string; option
         <button type="button" aria-label={`Group by: ${current?.label ?? "None"}`} className={segment}>
           <Layers size={16} aria-hidden className="text-ink-soft" />
           <span className="hidden text-ink-soft sm:inline">Group</span>
-          <span className="font-semibold">{current?.label}</span>
+          <span className={cn("font-semibold", value === "none" && "max-sm:hidden")}>{current?.label}</span>
         </button>
       </Popover.Trigger>
       <Popover.Portal>

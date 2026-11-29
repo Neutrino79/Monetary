@@ -177,6 +177,9 @@
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
     overflow-x: hidden;
+    /* The body is what scrolls. Keep its width the same whether or not a page is long enough to scroll,
+       so the layout never jumps sideways when you move between a short and a long page. */
+    scrollbar-gutter: stable;
   }
   button {
     cursor: pointer;
@@ -210,6 +213,23 @@
     background: var(--line-strong);
     border-radius: 999px;
     border: 2px solid var(--paper);
+  }
+  /* On a phone-width screen the bar is a slim 4px pill with no border, so it hardly takes any room. */
+  @media (max-width: 640px) {
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      border: 0;
+    }
+  }
+  /* Firefox has no ::-webkit-scrollbar; in Chrome these properties would switch the custom bar off, hence @supports. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-strong) transparent;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     *,
