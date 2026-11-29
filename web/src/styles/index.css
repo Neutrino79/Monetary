@@ -33,6 +33,9 @@
   --info: #2c6683; /* splits / friends / receivables */
   --info-soft: #e4eef3;
 
+  --refund: #2f6a70; /* refunds: money coming back */
+  --refund-soft: #e3eeee;
+
   --danger: #b23a3a;
   --danger-soft: #fbeaea;
 
@@ -63,6 +66,9 @@
   --info: #6fb4d6;
   --info-soft: #102733;
 
+  --refund: #7fc4c9;
+  --refund-soft: #14302f;
+
   --danger: #e27070;
   --danger-soft: #331414;
 
@@ -89,6 +95,8 @@
     --warn-soft: #332a11;
     --info: #6fb4d6;
     --info-soft: #102733;
+    --refund: #7fc4c9;
+    --refund-soft: #14302f;
     --danger: #e27070;
     --danger-soft: #331414;
     --focus-ring: #6fb4d6;
@@ -125,6 +133,8 @@
 
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
+  --color-refund: var(--refund);
+  --color-refund-soft: var(--refund-soft);
 
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
