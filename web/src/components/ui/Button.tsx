@@ -9,6 +9,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   size?: Size;
   block?: boolean;
+  /**
+   * Why the action is not available right now. When set the button is disabled and the reason is its tooltip
+   * (and its accessible description); show it as visible text too wherever a phone user needs it, since a phone has no hover.
+   */
+  disabledReason?: string | null;
 }
 
 const variantClasses: Record<Variant, string> = {
@@ -19,7 +24,7 @@ const variantClasses: Record<Variant, string> = {
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { className, variant = "primary", size = "md", block, children, ...props },
+  { className, variant = "primary", size = "md", block, children, disabledReason, disabled, title, ...props },
   ref,
 ) {
   return (
@@ -32,7 +37,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         block && "w-full",
         className,
       )}
+      disabled={disabled || !!disabledReason}
+      title={disabledReason || title}
       {...props}
+      data-disabled-reason={disabledReason || undefined}
     >
       {children}
     </button>

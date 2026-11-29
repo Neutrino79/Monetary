@@ -321,6 +321,8 @@ class BillOut(ApiModel):
     date: str
     currency: str
     category_id: int | None
+    paid_from_account_id: int | None = Field(default=None, description="The account you paid a split from; null for a friend-paid expense")
+    paid_from_account_name: str | None = None
     amount: MoneyOut
     paid: MoneyOut
     matched: MoneyOut

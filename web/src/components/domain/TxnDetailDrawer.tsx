@@ -8,6 +8,7 @@ import { AccountChip, CategoryChip, IncomeSourceChip, TxnBadge, TxnAmount, TxnIc
 import { useAccounts, useCategories, useFriendBalances, useFriends, useIncomeSources, useTransaction, useTransactions } from "@/hooks/queries";
 import { ApiError } from "@/lib/api/errors";
 import { useDeleteTransaction, useEditPaymentNote } from "@/hooks/mutations";
+import { useFriendBills, useUnassignedPayments } from "@/hooks/queries";
 import { useAuthStore } from "@/store/authStore";
 import { useToast } from "@/components/ui/Toast";
 import { formatCurrency, formatDate } from "@/lib/utils/format";
@@ -99,7 +100,6 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange }: { txn: Transa
   const [editOpen, setEditOpen] = useState(false);
   const [refundOpen, setRefundOpen] = useState(false);
   const [refundEditOpen, setRefundEditOpen] = useState(false);
-  const [refundsBlockDelete, setRefundsBlockDelete] = useState(false);
   const [settleOpen, setSettleOpen] = useState(false);
   const [matchOpen, setMatchOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -203,6 +203,10 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange }: { txn: Transa
   const catRow = categories.find((c) => c.id === txn.categoryId);
   const srcRow = incomeSources.find((c) => c.id === txn.categoryId);
   const flowCategory = catRow ? { name: catRow.name, chip: <CategoryChip category={catRow} size={44} /> } : srcRow ? { name: srcRow.name, chip: <IncomeSourceChip source={srcRow} size={44} /> } : null;
+  const resting = (txn.bill ?? []).reduce((n, b) => n + b.paid + b.matched, 0);
+  const dependentNote = (txn.type === "split" || txn.type === "fronted") && resting > 0
+    ? "Payments or connections rest on this bill; changing or deleting it also removes them, and you will be asked first."
+    : null;
   const canRefund = txn.type === "expense" && txn.status === "posted";
   const fullyRefunded = canRefund && !!summary && summary.complete && summary.count > 0;
   return (
@@ -216,14 +220,21 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange }: { txn: Transa
         footer={
           editable || isRefund || canRefund || deletable ? (
             <>
-              {(editable || isRefund) && <Button onClick={() => (isRefund ? setRefundEditOpen(true) : setEditOpen(true))}>{isRefund ? "Edit refund" : "Edit"}</Button>}
+              {(editable || isRefund) && <Button title={dependentNote ?? undefined} onClick={() => (isRefund ? setRefundEditOpen(true) : setEditOpen(true))}>{isRefund ? "Edit refund" : "Edit"}</Button>}
               {canRefund && (
                 <Button variant="secondary" disabled={fullyRefunded} onClick={() => setRefundOpen(true)}>
                   {fullyRefunded ? "Fully refunded" : "Record refund"}
                 </Button>
               )}
               {deletable && (
-                <Button variant="secondary" aria-label="Delete" title="Delete" className="flex-none! w-11 px-0 text-danger" onClick={() => (txn.type === "expense" && refunds.length > 0 ? setRefundsBlockDelete(true) : setConfirmDelete(true))}>
+                <Button
+                  variant="secondary"
+                  aria-label="Delete"
+                  title={dependentNote ? `Delete. ${dependentNote}` : "Delete"}
+                  disabledReason={txn.type === "expense" && refunds.length > 0 ? `Delete its ${refunds.length === 1 ? "refund" : `${refunds.length} refunds`} first (open one from the Refunds list), then delete the purchase.` : null}
+                  className="flex-none! w-11 px-0 text-danger"
+                  onClick={() => setConfirmDelete(true)}
+                >
                   <Trash2 size={17} />
                 </Button>
               )}
@@ -342,19 +353,20 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange }: { txn: Transa
                       <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-4 rounded-full bg-line" />Left <b className="ledger-figure text-ink">{formatCurrency(b.remaining, true)}</b></span>
                     </div>
                     {b.remaining > 0 && f && (
-                      <div className="mt-2 flex gap-2">
-                        <Button size="sm" variant="secondary" onClick={() => { setSettleFriendId(f.id); setSettleOpen(true); }}>
-                          {txn.type === "split" ? "Record payment" : `Pay back ${f.name}`}
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => { setSettleFriendId(f.id); setMatchOpen(true); }}>
-                          Connect
-                        </Button>
-                      </div>
+                      <BillActions
+                        friendId={f.id}
+                        friendName={f.name}
+                        direction={txn.type === "split" ? "they_owe_you" : "you_owe_them"}
+                        payLabel={txn.type === "split" ? "Record payment" : `Pay back ${f.name}`}
+                        onPay={() => { setSettleFriendId(f.id); setSettleOpen(true); }}
+                        onConnect={() => { setSettleFriendId(f.id); setMatchOpen(true); }}
+                      />
                     )}
                   </div>
                 );
               })}
             </div>
+            {dependentNote && <p className="mt-2 text-[11.5px] text-ink-faint">{dependentNote}</p>}
           </DetailSection>
         )}
 
@@ -544,19 +556,32 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange }: { txn: Transa
           <SettleForm friend={friend} open={reenter} onOpenChange={setReenter} billId={txn.settlesEntryId} />
         </>
       )}
-      <ConfirmDialog
-        open={refundsBlockDelete}
-        onOpenChange={setRefundsBlockDelete}
-        variant="primary"
-        title="This purchase has refunds"
-        message={`${summary?.count ?? 0} refund${summary?.count === 1 ? "" : "s"} totalling ${formatCurrency(summary?.refunded ?? 0, true)} ${summary?.count === 1 ? "is" : "are"} linked to it. Delete the refund${summary?.count === 1 ? "" : "s"} first (open one from the Refunds list), then delete the purchase.`}
-        confirmLabel="Got it"
-        onConfirm={() => undefined}
-      />
-
       {txn.type === "expense" && summary && <RefundForm original={txn} summary={summary} open={refundOpen} onOpenChange={setRefundOpen} />}
       {isRefund && purchase && summary && <RefundEditForm refund={txn} original={purchase} summary={summary} open={refundEditOpen} onOpenChange={setRefundEditOpen} onSaved={() => onOpenChange(false)} />}
     </>
   );
 }
 
+
+/** Record / Connect for one bill, each off with its reason in words when it can't be used right now. */
+function BillActions({ friendId, friendName, direction, payLabel, onPay, onConnect }: {
+  friendId: number; friendName: string; direction: "they_owe_you" | "you_owe_them"; payLabel: string; onPay: () => void; onConnect: () => void;
+}) {
+  const bills = useFriendBills(friendId, true);
+  const unassigned = useUnassignedPayments(friendId);
+  const unlinked = (unassigned.data?.length ?? 0) > 0;
+  const hasOther = (bills.data ?? []).some((x) => x.direction !== direction && x.remaining > 0);
+  const payReason = unlinked ? `Link ${friendName}'s earlier payments to their bills first (open the friend's statement).` : null;
+  const connectReason = !bills.isLoading && !hasOther ? `${friendName} has no open bill the other way to connect this to.` : null;
+  return (
+    <div className="mt-2 flex flex-wrap gap-2">
+      <Button size="sm" variant="secondary" disabledReason={payReason} onClick={onPay}>
+        {payLabel}
+      </Button>
+      <Button size="sm" variant="ghost" disabledReason={connectReason} onClick={onConnect}>
+        Connect
+      </Button>
+      {(payReason || connectReason) && <p className="basis-full text-[11.5px] text-ink-faint">{payReason ?? connectReason}</p>}
+    </div>
+  );
+}

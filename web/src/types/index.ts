@@ -124,6 +124,9 @@ export interface Bill extends BillStatus {
   description: string;
   date: string;
   currency: string;
+  /** The account a split was paid from; null for an expense the friend paid. */
+  paidFromAccountId: Id | null;
+  paidFromAccountName: string | null;
 }
 
 /** The server's answer for a settlement over bills in both directions (amounts in major units). */

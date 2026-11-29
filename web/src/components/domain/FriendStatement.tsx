@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { HandCoins } from "lucide-react";
 import type { Friend } from "@/types";
-import { useFriendBalances, useFriendStatement, useTransaction, useUnassignedPayments } from "@/hooks/queries";
+import { useFriendBalances, useFriendBills, useFriendStatement, useTransaction, useUnassignedPayments } from "@/hooks/queries";
 import { Drawer } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 import { Avatar, EmptyState, Skeleton } from "@/components/ui/primitives";
@@ -24,6 +24,10 @@ export function FriendStatement({ friend, open, onOpenChange }: { friend: Friend
   const [linkOpen, setLinkOpen] = useState(false);
   const [matchOpen, setMatchOpen] = useState(false);
   const unassigned = useUnassignedPayments(open ? friend?.id : undefined);
+  const openBills = useFriendBills(open ? friend?.id : undefined, true);
+  const hasBills = (openBills.data?.length ?? 0) > 0;
+  const bothWays = (openBills.data ?? []).some((b) => b.direction === "they_owe_you") && (openBills.data ?? []).some((b) => b.direction === "you_owe_them");
+  const unlinked = (unassigned.data?.length ?? 0) > 0;
   const selected = useTransaction(openId);
 
   if (!friend) return null;
@@ -73,7 +77,11 @@ export function FriendStatement({ friend, open, onOpenChange }: { friend: Friend
         subtitle={balanceSentence(balance, friend.name)}
         hero={hero}
         footer={
-          <Button variant={balance < 0 ? "primary" : "secondary"} disabled={balance === 0} onClick={() => setSettleOpen(true)}>
+          <Button
+            variant={balance < 0 ? "primary" : "secondary"}
+            disabledReason={openBills.isLoading ? null : !hasBills && balance === 0 ? `Nothing is left to settle with ${friend.name}.` : unlinked ? `Link ${friend.name}'s earlier payments to their bills first.` : null}
+            onClick={() => setSettleOpen(true)}
+          >
             <HandCoins size={14} /> {balance < 0 ? `Pay back ${formatCurrency(-balance, true)}` : "Settle up"}
           </Button>
         }
@@ -89,7 +97,12 @@ export function FriendStatement({ friend, open, onOpenChange }: { friend: Friend
           </div>
         )}
         <div className="mb-3 flex justify-end">
-          <Button size="sm" variant="ghost" onClick={() => setMatchOpen(true)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabledReason={openBills.isLoading ? null : !bothWays ? `Connecting needs an open bill each way: something ${friend.name} owes you and something you owe ${friend.name}.` : null}
+            onClick={() => setMatchOpen(true)}
+          >
             Connect bills
           </Button>
         </div>

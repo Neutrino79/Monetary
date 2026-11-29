@@ -83,8 +83,11 @@ describe('friend cards', () => {
     expect(await screen.findByText(/Paid for you, not paid back/)).toHaveTextContent('1,240')
     await user.click(screen.getByRole('button', { name: /Pay back/ }))
     const dialog = await screen.findByRole('dialog')
-    await user.click(await within(dialog).findByRole('checkbox', { name: /Settle Hotel/ }))
-    expect(within(dialog).getByRole('textbox', { name: /Amount for Hotel/ })).toHaveValue('1240.00')   // ticking a bill fills what is left on it
+    await user.click(await within(dialog).findByRole('button', { name: /Choose bills/ }))
+    const picker = await screen.findByRole('dialog', { name: /Choose bills/ })
+    await user.click(await within(picker).findByRole('checkbox', { name: /Choose Hotel/ }))
+    await user.click(within(picker).getByRole('button', { name: /Add 1 bill/ }))
+    expect(await within(dialog).findByRole('textbox', { name: /Amount for Hotel/ })).toHaveValue('1240.00')   // choosing a bill fills what is left on it
     expect(within(dialog).getByRole('combobox', { name: /Pay from account/ })).toHaveTextContent('HDFC Savings')   // first account chosen
   })
 

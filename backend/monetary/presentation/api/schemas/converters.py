@@ -56,6 +56,7 @@ def bill_out(b: dict):
     return BillOut(
         entry_id=b["entry_id"], friend_id=b["friend_id"], type=b["type"], direction=b["direction"],
         description=b["description"], date=b["date"], currency=cur, category_id=b["category_id"],
+        paid_from_account_id=b.get("paid_from_account_id"), paid_from_account_name=b.get("paid_from_account_name"),
         amount=money_out(b["amount_points"], cur), paid=money_out(b["paid_points"], cur),
         matched=money_out(b["matched_points"], cur), remaining=money_out(b["remaining_points"], cur),
         status=b["status"])

@@ -38,6 +38,7 @@ interface Props {
   disabled?: boolean;
 }
 
+const LOCKED = "A payment rests on this connection, so it can't be changed. Delete the payment first.";
 const ROW = 64; // card height, px
 const GAP = 10; // space between cards, px
 const centre = (i: number) => i * (ROW + GAP) + ROW / 2;
@@ -202,24 +203,29 @@ function PairRow({ pair, youOweName, theyOweName, max, disabled, onChange, onRem
           </div>
         )}
       </div>
-      {pair.locked || disabled ? (
-        <span className="ledger-figure text-[13px] font-semibold">{formatCurrency(pair.amount, true)}</span>
-      ) : (
-        <>
-          <div className="w-28">
-            <AmountInput
-              value={draft ?? pair.amount.toFixed(2)}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={commit}
-              onKeyDown={(e) => e.key === "Enter" && commit()}
-              aria-label={`Amount connected: ${youOweName} to ${theyOweName}`}
-            />
-          </div>
-          <Button size="sm" variant="ghost" className="min-h-11 min-w-11" onClick={() => onRemove(pair)} aria-label={`Remove connection ${youOweName} to ${theyOweName}`}>
-            <X size={16} aria-hidden="true" />
-          </Button>
-        </>
-      )}
+      <>
+        <div className="w-28">
+          <AmountInput
+            value={draft ?? pair.amount.toFixed(2)}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => e.key === "Enter" && commit()}
+            disabled={disabled || pair.locked}
+            title={pair.locked ? LOCKED : undefined}
+            aria-label={`Amount connected: ${youOweName} to ${theyOweName}`}
+          />
+        </div>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="min-h-11 min-w-11"
+          disabledReason={pair.locked ? LOCKED : disabled ? "Saving…" : null}
+          onClick={() => onRemove(pair)}
+          aria-label={`Remove connection ${youOweName} to ${theyOweName}`}
+        >
+          <X size={16} aria-hidden="true" />
+        </Button>
+      </>
     </li>
   );
 }

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeftRight } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import type { Bill, Friend } from "@/types";
 import type { SettlementPlanInput } from "@/types/api";
+import { cn } from "@/lib/utils/cn";
 import { useAccounts, useFriendBills, usePlanSettlement, useUnassignedPayments } from "@/hooks/queries";
 import { useSettleFriend } from "@/hooks/mutations";
 import { ApiError } from "@/lib/api/errors";
@@ -11,6 +12,7 @@ import { Modal } from "@/components/ui/Dialog";
 import { Select, AmountInput, Textarea, FormField } from "@/components/ui/form";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { LinkPaymentsDialog } from "@/components/domain/LinkPaymentsDialog";
+import { BillPicker, PaidFrom } from "@/components/domain/BillPicker";
 import { PairBoard, type BoardPair } from "@/components/domain/PairBoard";
 import { formatCurrency, formatDate } from "@/lib/utils/format";
 import { today } from "@/lib/utils/clock";
@@ -18,14 +20,19 @@ import { useFormErrors } from "@/lib/hooks/useFormErrors";
 
 type Pair = { owedToMeId: number; owedByMeId: number; amount: number };
 
+/** More chosen bills than this are folded into "+N more" so the screen stays on one page. */
+const VISIBLE_ROWS = 4;
+
 const cents = (n: number) => Math.round(n * 100);
 const fromCents = (c: number) => (c / 100).toFixed(2);
 
 /**
- * Settle up with a friend, "together": tick every bill you want to clear, whichever way it goes. Bills you owe
- * are set against bills they owe (oldest first, always shown, editable with "Edit pairs"), so only the
- * difference is paid. The server works out the pairs and the net (`/settlements/plan`); this form only shows
- * it and sends it back, creating the connections and the payment in one step. `billId` pre-ticks one bill.
+ * Settle up with a friend, "together", on one page. "Choose bills" opens a popup with the whole list (search,
+ * filters, select all, quick pick); the screen itself only shows what was chosen, each with an editable amount.
+ * Bills you owe are set against bills they owe (oldest first, always shown, editable with "Edit pairs"), so
+ * only the difference is paid. The server works out the pairs and the net (`/settlements/plan`); this form only
+ * shows it and sends it back, creating the connections and the payment in one step. `billId` pre-chooses one
+ * bill. Whatever stops "Record" is said in words next to it (and as its tooltip), never just a dead button.
  */
 export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Friend | null; open: boolean; onOpenChange: (o: boolean) => void; billId?: number }) {
   const { data: accounts = [] } = useAccounts();
@@ -36,7 +43,9 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
   const [picked, setPicked] = useState<Record<number, string>>({});
   /** Pairs the user chose by hand; null means "oldest first" as the server works it out. */
   const [custom, setCustom] = useState<Pair[] | null>(null);
-  const [editPairs, setEditPairs] = useState(false);
+  const [pairsOpen, setPairsOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [accountId, setAccountId] = useState<number | "">("");
   const [date, setDate] = useState(today());
   const [note, setNote] = useState("");
@@ -44,28 +53,29 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
   const [linkOpen, setLinkOpen] = useState(false);
   const { errors, setErrors } = useFormErrors({ account: accountId, amount: picked, "*": [accountId, picked, date] });
 
-  const firstAccountId = accounts.find((a) => a.isActive && a.accountType !== "LIABILITY")?.id ?? "";
   const bills = useMemo(
     () => allBills.filter((b) => b.remaining > 0).sort((a, b) => a.date.localeCompare(b.date) || a.entryId - b.entryId),
     [allBills],
   );
-  const theirs = bills.filter((b) => b.direction === "they_owe_you");
-  const yours = bills.filter((b) => b.direction === "you_owe_them");
   const byId = new Map(bills.map((b) => [b.entryId, b]));
+  // The account must be one money can go into / come out of, in the currency of this friend's balance.
+  const currency = bills[0]?.currency;
+  const usable = accounts.filter((a) => a.isActive && (!currency || a.currency === currency));
+  const firstAccountId = usable.find((a) => a.accountType !== "LIABILITY")?.id ?? usable[0]?.id ?? "";
 
-  // Reset when opened.
   useEffect(() => {
     if (!open) return;
     setAccountId(firstAccountId);
     setDate(today());
     setNote("");
     setCustom(null);
-    setEditPairs(false);
+    setPairsOpen(false);
+    setExpanded(false);
     setErrors({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, friend?.id, firstAccountId]);
 
-  // Pre-tick the chosen bill once the bills are in.
+  // Pre-choose the given bill once the bills are in.
   useEffect(() => {
     if (!open || isLoading) return;
     const target = billId != null ? bills.find((b) => b.entryId === billId) : undefined;
@@ -73,17 +83,19 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, isLoading, friend?.id, billId, allBills.length]);
 
-  const items = bills
-    .filter((b) => b.entryId in picked)
-    .map((b) => ({ bill: b, amount: Number(picked[b.entryId]) }));
-  const valid = items.length > 0 && items.every(({ bill, amount }) => amount > 0 && cents(amount) <= cents(bill.remaining));
-  const planInput: SettlementPlanInput | null = open && friend && valid
+  const items = bills.filter((b) => b.entryId in picked).map((b) => ({ bill: b, amount: Number(picked[b.entryId]) }));
+  const amountsOk = items.length > 0 && items.every(({ bill, amount }) => amount > 0 && cents(amount) <= cents(bill.remaining));
+  // Stop planning while the payment is being saved: the save refreshes the bills, and re-planning the
+  // old selection against them would only come back as a (harmless but noisy) conflict.
+  const planInput: SettlementPlanInput | null = open && friend && amountsOk && !settle.isPending
     ? { friendId: friend.id, items: items.map(({ bill, amount }) => ({ billId: bill.entryId, amount })), pairs: custom ?? undefined }
     : null;
   const planQuery = usePlanSettlement(planInput);
   const plan = planInput ? planQuery.data : undefined;
   const planError = planInput && planQuery.isError ? (planQuery.error instanceof Error ? planQuery.error.message : "Could not work this out.") : null;
   const settled = plan != null && !planQuery.isPlaceholderData && !planQuery.isFetching && !planError;
+  // A payment can't be dated before the bill it pays.
+  const earliest = items.reduce((m, { bill }) => (bill.date > m ? bill.date : m), "");
 
   if (!friend) return null;
 
@@ -91,13 +103,18 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
   const pickedAmount = (id: number) => cents(Number(picked[id]) || 0);
   const used = (id: number) => pairs.reduce((sum, p) => sum + (p.owedToMeId === id || p.owedByMeId === id ? cents(p.amount) : 0), 0);
   const freeOf = (b: Bill) => Math.max(0, pickedAmount(b.entryId) - used(b.entryId)) / 100;
+  const money = (n: number) => formatCurrency(n, true);
+  const name = (id: number) => byId.get(id)?.description ?? "bill";
 
-  function toggle(b: Bill) {
+  function addBills(ids: number[]) {
+    setCustom(null);
+    setPicked((p) => Object.fromEntries(ids.map((id) => [id, p[id] ?? fromCents(cents(byId.get(id)?.remaining ?? 0))])));
+  }
+  function removeBill(id: number) {
     setCustom(null);
     setPicked((p) => {
       const next = { ...p };
-      if (b.entryId in next) delete next[b.entryId];
-      else next[b.entryId] = fromCents(cents(b.remaining));
+      delete next[id];
       return next;
     });
   }
@@ -107,17 +124,35 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
   const tickedTheirs = items.filter((i) => i.bill.direction === "they_owe_you").map((i) => i.bill);
   const tickedYours = items.filter((i) => i.bill.direction === "you_owe_them").map((i) => i.bill);
   const bothWays = tickedTheirs.length > 0 && tickedYours.length > 0;
+  const sumOf = (list: Bill[]) => list.reduce((s, b) => s + cents(Number(picked[b.entryId]) || 0), 0) / 100;
 
-  const name = (id: number) => byId.get(id)?.description ?? "bill";
-  const money = (n: number) => formatCurrency(n, true);
+  const receive = plan?.direction === "receive";
+  const connectOnly = plan?.direction === "none";
+  const blocked = unassigned.length > 0;
+
+  /** The one reason "Record" is off, in words; null when it can be pressed. */
+  const reason: string | null = blocked
+    ? `${friend.name} has earlier payments that are not tied to a bill. Link them first.`
+    : items.length === 0
+      ? "Choose at least one bill."
+      : !amountsOk
+        ? "Check the amounts: each must be above 0 and at most what is left on the bill."
+        : planError
+          ? planError
+          : !settled
+            ? "Working out the payment…"
+            : !connectOnly && accountId === ""
+              ? "Select an account."
+              : earliest && date < earliest
+                ? `A payment can't be dated before its bill (${formatDate(earliest)}).`
+                : null;
 
   async function submit() {
-    if (!plan) return;
-    if (accountId === "") return setErrors({ account: "Select an account." });
+    if (!plan || reason) return;
     setSaving(true);
     try {
       await settle.mutateAsync({
-        friendId: friend!.id, accountId, allocations: plan.allocations, matches: plan.pairs, note: note.trim() || null, date,
+        friendId: friend!.id, accountId: accountId === "" ? usable[0]?.id ?? 0 : accountId, allocations: plan.allocations, matches: plan.pairs, note: note.trim() || null, date,
       });
       toast.show(plan.amount > 0 ? "Payment recorded." : "Bills connected.", { variant: "success" });
       onOpenChange(false);
@@ -130,50 +165,9 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
     }
   }
 
-  const blocked = unassigned.length > 0;
-  const receive = plan?.direction === "receive";
-  const connectOnly = plan?.direction === "none";
   const label = !plan ? "Record payment" : connectOnly ? "Connect bills" : `Record ${money(plan.amount)}`;
-
-  const group = (title: string, list: Bill[], tone: "warn" | "accent") =>
-    list.length === 0 ? null : (
-      <div className="overflow-hidden rounded-xl border border-line">
-        <div className={`flex justify-between gap-3 px-4 py-2.5 text-[11.5px] font-bold uppercase tracking-wide ${tone === "warn" ? "bg-warn-soft text-warn" : "bg-accent-soft text-accent"}`}>
-          <span>{title}</span>
-          <span className="ledger-figure normal-case tracking-normal text-ink">{money(list.reduce((s, b) => s + b.remaining, 0))} open</span>
-        </div>
-        <ul className="divide-y divide-line">
-          {list.map((b) => {
-            const ticked = b.entryId in picked;
-            return (
-              <li key={b.entryId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5">
-                <label className="flex min-h-11 min-w-0 flex-1 basis-48 cursor-pointer items-center gap-3">
-                  <input type="checkbox" className="h-[18px] w-[18px] shrink-0" checked={ticked} onChange={() => toggle(b)} aria-label={`Settle ${b.description}`} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-[13.5px] font-semibold">{b.description}</span>
-                    <span className="block text-[12px] text-ink-faint">
-                      {formatDate(b.date)}{b.direction === "you_owe_them" ? " · they paid" : ""}
-                      {b.paid + b.matched > 0 ? ` · ${money(b.remaining)} left of ${money(b.amount)}` : ""}
-                    </span>
-                  </span>
-                </label>
-                {ticked ? (
-                  <div className="w-28 shrink-0">
-                    <AmountInput
-                      value={picked[b.entryId]}
-                      onChange={(e) => { setCustom(null); setPicked((p) => ({ ...p, [b.entryId]: e.target.value })); }}
-                      aria-label={`Amount for ${b.description}`}
-                    />
-                  </div>
-                ) : (
-                  <span className="ledger-figure shrink-0 text-[13.5px] font-bold text-ink-soft">{money(b.remaining)}</span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    );
+  const shown = expanded ? items : items.slice(0, VISIBLE_ROWS);
+  const hidden = items.length - shown.length;
 
   return (
     <>
@@ -181,15 +175,30 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
         open={open}
         onOpenChange={onOpenChange}
         title={`Settle up with ${friend.name}`}
-        subtitle={isLoading ? undefined : bills.length === 0 ? "Nothing left to settle" : "Tick what you are clearing today, whichever way it goes"}
+        subtitle={isLoading ? undefined : bills.length === 0 ? "Nothing left to settle" : "Choose the bills, check the amounts, record one payment"}
         size="lg"
         fullOnMobile
         footer={
           <>
-            <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            <div className="mr-auto min-w-0 self-center max-sm:order-first max-sm:basis-full" aria-live="polite">
+              {reason && items.length > 0 ? (
+                <p className="text-[12.5px] text-ink-soft">{reason}</p>
+              ) : plan ? (
+                <>
+                  <div className="text-[12px] text-ink-faint">{connectOnly ? "Nothing to pay" : receive ? `${friend.name} pays you` : `You pay ${friend.name}`}</div>
+                  <div className="flex flex-wrap items-baseline gap-x-2.5">
+                    <span className="ledger-figure text-[22px] leading-tight sm:text-[24px]">{money(plan.amount)}</span>
+                    {bothWays && <span className="ledger-figure text-[12px] text-ink-faint">{money(plan.owedToMe)} − {money(plan.owedByMe)}</span>}
+                  </div>
+                </>
+              ) : (
+                <p className="text-[12.5px] text-ink-faint">{reason ?? "Nothing chosen yet."}</p>
+              )}
+            </div>
+            <Button variant="ghost" className="max-sm:flex-1" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button onClick={submit} disabled={saving || blocked || !settled}>
+            <Button className="max-sm:flex-[2]" onClick={submit} disabledReason={reason ?? (saving ? "Recording…" : null)}>
               {saving ? "Recording…" : label}
             </Button>
           </>
@@ -207,117 +216,141 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
             </div>
           )}
 
-          {isLoading ? (
-            <p className="text-[13px] text-ink-faint">Loading bills…</p>
-          ) : bills.length === 0 ? (
-            <p className="text-[13px] text-ink-faint">No open bills.</p>
-          ) : (
-            <FormField label="Bills" error={errors.amount} hint="Bills in opposite directions are set against each other, so only the difference is paid.">
-              <div className="flex flex-col gap-3">
-                {group(`${friend.name} owes you`, theirs, "accent")}
-                {group(`You owe ${friend.name}`, yours, "warn")}
+          <FormField label="" error={errors.amount}>
+            <div className="overflow-hidden rounded-xl border border-line bg-paper-raised">
+              <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2">
+                <span className="text-[11.5px] font-bold uppercase tracking-wide text-ink-soft">{items.length === 0 ? "Bills" : `Settling ${items.length} bill${items.length === 1 ? "" : "s"}`}</span>
+                <Button size="sm" variant="secondary" className="min-h-9" disabledReason={isLoading ? "Loading bills…" : bills.length === 0 ? "There is nothing left to settle." : null} onClick={() => setPickerOpen(true)}>
+                  <Plus size={14} aria-hidden="true" /> Choose bills
+                </Button>
               </div>
-            </FormField>
-          )}
-
-          {plan && (
-            <div className="rounded-2xl bg-ink px-5 py-4 text-paper" aria-live="polite">
-              <div className="flex items-end justify-between gap-4">
-                <div>
-                  <div className="text-[13px] opacity-80">{connectOnly ? "Nothing to pay" : receive ? `${friend.name} pays you` : `You pay ${friend.name}`}</div>
-                  <div className="ledger-figure text-[30px] font-bold leading-tight">{money(plan.amount)}</div>
+              {items.length === 0 ? (
+                <p className="px-4 py-6 text-center text-[13px] text-ink-faint">{isLoading ? "Loading bills…" : bills.length === 0 ? "No open bills." : "No bills chosen yet. Choose the bills this payment is for."}</p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {shown.map(({ bill: b }) => (
+                    <li key={b.entryId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5">
+                      <div className="min-w-[9rem] flex-1">
+                        <div className="truncate text-[13.5px] font-semibold">{b.description}</div>
+                        <div className="text-[12px] text-ink-faint">{formatDate(b.date)} · {money(b.remaining)} left</div>
+                      </div>
+                      <PaidFrom bill={b} friend={friend.name} className="max-sm:order-last max-sm:basis-auto" />
+                      <div className="flex shrink-0 items-center gap-1">
+                        <div className="w-28">
+                          <AmountInput
+                            value={picked[b.entryId]}
+                            onChange={(e) => { setCustom(null); setPicked((p) => ({ ...p, [b.entryId]: e.target.value })); }}
+                            aria-label={`Amount for ${b.description}`}
+                            aria-invalid={!(Number(picked[b.entryId]) > 0) || cents(Number(picked[b.entryId])) > cents(b.remaining)}
+                          />
+                        </div>
+                        <Button size="sm" variant="ghost" className="min-h-11 min-w-11" aria-label={`Remove ${b.description}`} onClick={() => removeBill(b.entryId)}>
+                          <X size={16} aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {hidden > 0 && (
+                <button type="button" className="min-h-11 w-full border-t border-line px-4 text-left text-[13px] font-semibold text-accent underline" onClick={() => setExpanded(true)}>
+                  +{hidden} more bill{hidden === 1 ? "" : "s"}, show all
+                </button>
+              )}
+              {items.length > 0 && (
+                <div className="flex flex-wrap justify-between gap-x-4 border-t border-line bg-paper-sunken px-4 py-2 text-[12.5px] text-ink-soft">
+                  <span>{friend.name} owes you <b className="ledger-figure text-ink">{money(sumOf(tickedTheirs))}</b></span>
+                  <span>You owe {friend.name} <b className="ledger-figure text-ink">{money(sumOf(tickedYours))}</b></span>
                 </div>
-                {bothWays && (
-                  <div className="ledger-figure text-right text-[13px] leading-relaxed opacity-90">
-                    {money(plan.owedToMe)} {friend.name} owes
-                    <br />− {money(plan.owedByMe)} you owe
-                    <br />
-                    <b>= {money(Math.abs(plan.owedToMe - plan.owedByMe))} {plan.owedToMe >= plan.owedByMe ? "to receive" : "to pay"}</b>
-                  </div>
-                )}
-              </div>
+              )}
             </div>
-          )}
-          {planError && <p role="alert" className="rounded-xl bg-danger-soft p-3 text-[13px] text-danger">{planError}</p>}
+          </FormField>
+
+          {planError && items.length > 0 && <p role="alert" className="rounded-xl bg-danger-soft p-3 text-[13px] text-danger">{planError}</p>}
 
           {plan && (pairs.length > 0 || bothWays) && (
-            <div className="rounded-xl border border-line p-3">
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper-sunken" aria-hidden="true">
-                  <ArrowLeftRight size={15} />
-                </span>
-                <p className="min-w-0 flex-1 text-[13.5px] leading-relaxed">
-                  {pairs.length > 0 && (
-                    <>
-                      <b>
-                        {pairs.map((p) => `${name(p.owedByMeId)} ${money(p.amount)} is set against ${name(p.owedToMeId)} ${money(p.amount)}`).join("; ")}
-                      </b>{" "}
-                      (oldest first unless you change it), so no separate payment is needed for that part.{" "}
-                    </>
-                  )}
-                  {plan.allocations.length > 0 && (
-                    <>
-                      The {money(plan.amount)} then pays {plan.allocations.map((a) => `${name(a.billId)} ${money(a.amount)}`).join(" and ")}.
-                    </>
-                  )}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-paper-sunken p-3">
+              {pairs.length > 0 && (
+                <p className="min-w-0 flex-1 text-[13.5px] leading-snug sm:hidden">
+                  <b>{pairs.length === 1 ? "1 pair" : `${pairs.length} pairs`} set against each other</b>
+                  {plan.allocations.length > 0 ? `; ${money(plan.amount)} is paid.` : ", so no money moves."}
                 </p>
-                {bothWays && (
-                  <Button size="sm" variant="ghost" className="min-h-11 shrink-0" onClick={() => setEditPairs((v) => !v)} aria-expanded={editPairs}>
-                    {editPairs ? "Hide pairs" : "Edit pairs"}
-                  </Button>
+              )}
+              <p className={cn("min-w-0 flex-1 basis-64 text-[13.5px] leading-relaxed", pairs.length > 0 && "max-sm:hidden")}>
+                {pairs.length > 0 && (
+                  <>
+                    <b>{pairs.map((p) => `${name(p.owedByMeId)} ${money(p.amount)} is set against ${name(p.owedToMeId)} ${money(p.amount)}`).join("; ")}</b>
+                    {custom ? "" : " (oldest first)"}, so that part needs no payment.{" "}
+                  </>
                 )}
-              </div>
+                {plan.allocations.length > 0 && <>The {money(plan.amount)} pays {plan.allocations.map((a) => `${name(a.billId)} ${money(a.amount)}`).join(" and ")}.</>}
+              </p>
+              {bothWays && (
+                <Button size="sm" variant="ghost" className="min-h-11 underline" onClick={() => setPairsOpen(true)}>
+                  Edit pairs
+                </Button>
+              )}
             </div>
           )}
 
-          {bothWays && editPairs && (
-            <div className="rounded-2xl border-2 border-accent bg-accent-soft/40 p-4">
-              <div className="mb-2 flex items-baseline justify-between gap-3">
-                <span className="text-[15px] font-bold">Pairs</span>
-                <button type="button" className="min-h-11 text-[13px] font-semibold underline" onClick={() => setCustom(null)}>
-                  Reset to oldest first
-                </button>
-              </div>
-              <PairBoard
-                friendName={friend.name}
-                youOwe={tickedYours.map(boardBill)}
-                theyOwe={tickedTheirs.map(boardBill)}
-                pairs={boardPairs}
-                maxFor={(p) => {
-                  const toMe = byId.get(p.owedToMeId);
-                  const byMe = byId.get(p.owedByMeId);
-                  return p.amount + Math.min(toMe ? freeOf(toMe) : 0, byMe ? freeOf(byMe) : 0);
-                }}
-                onAdd={(toMe, byMe, amount) => setCustom([...pairs, { owedToMeId: toMe, owedByMeId: byMe, amount }])}
-                onChange={(p, amount) => setCustom(pairs.map((x, i) => (`${x.owedToMeId}-${x.owedByMeId}-${i}` === p.key ? { ...x, amount } : x)))}
-                onRemove={(p) => setCustom(pairs.filter((x, i) => `${x.owedToMeId}-${x.owedByMeId}-${i}` !== p.key))}
-              />
-            </div>
-          )}
-
-          {!connectOnly && (
-            <FormField label={receive ? "Deposit to account" : "Pay from account"} error={errors.account}>
-              <Select value={accountId} onChange={(e) => setAccountId(e.target.value === "" ? "" : Number(e.target.value))}>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <FormField label={receive ? "Deposit to account" : "Pay from account"} error={errors.account} hint={connectOnly ? "No money moves, so no account is needed." : undefined}>
+              <Select value={accountId} onChange={(e) => setAccountId(e.target.value === "" ? "" : Number(e.target.value))} disabled={connectOnly}>
                 <option value="" disabled>
                   Select account…
                 </option>
-                {accounts.filter((a) => a.isActive).map((a) => (
+                {usable.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
                   </option>
                 ))}
               </Select>
             </FormField>
-          )}
-          <FormField label="Date">
-            <DatePicker max={today()} value={date} onChange={setDate} />
-          </FormField>
-          {!connectOnly && (
-            <FormField label="Note (optional)">
-              <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+            <FormField label="Date" error={earliest && date < earliest ? `Not before ${formatDate(earliest)}` : undefined}>
+              <DatePicker min={earliest || undefined} max={today()} value={date} onChange={setDate} />
             </FormField>
-          )}
+            <div className="col-span-2 sm:col-span-1">
+              <FormField label="Note (optional)">
+                <Textarea rows={1} value={note} disabled={connectOnly} onChange={(e) => setNote(e.target.value)} placeholder="UPI reference" />
+              </FormField>
+            </div>
+          </div>
         </div>
+      </Modal>
+
+      <BillPicker open={pickerOpen} onOpenChange={setPickerOpen} friend={friend} bills={bills} selected={items.map((i) => i.bill.entryId)} onAdd={addBills} />
+
+      <Modal
+        open={pairsOpen}
+        onOpenChange={setPairsOpen}
+        title="Edit pairs"
+        subtitle="Choose which bill you owe cancels which bill they owe. No money moves."
+        size="xl"
+        fullOnMobile
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCustom(null)}>
+              Reset to oldest first
+            </Button>
+            <Button onClick={() => setPairsOpen(false)}>Done</Button>
+          </>
+        }
+      >
+        <PairBoard
+          friendName={friend.name}
+          youOwe={tickedYours.map(boardBill)}
+          theyOwe={tickedTheirs.map(boardBill)}
+          pairs={boardPairs}
+          maxFor={(p) => {
+            const toMe = byId.get(p.owedToMeId);
+            const byMe = byId.get(p.owedByMeId);
+            return p.amount + Math.min(toMe ? freeOf(toMe) : 0, byMe ? freeOf(byMe) : 0);
+          }}
+          onAdd={(toMe, byMe, amount) => setCustom([...pairs, { owedToMeId: toMe, owedByMeId: byMe, amount }])}
+          onChange={(p, amount) => setCustom(pairs.map((x, i) => (`${x.owedToMeId}-${x.owedByMeId}-${i}` === p.key ? { ...x, amount } : x)))}
+          onRemove={(p) => setCustom(pairs.filter((x, i) => `${x.owedToMeId}-${x.owedByMeId}-${i}` !== p.key))}
+        />
+        {planError && <p role="alert" className="mt-3 rounded-xl bg-danger-soft p-3 text-[13px] text-danger">{planError}</p>}
       </Modal>
       <LinkPaymentsDialog friend={friend} open={linkOpen} onOpenChange={setLinkOpen} />
     </>

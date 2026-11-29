@@ -13,7 +13,7 @@ import { useToast } from "@/components/ui/Toast";
 import { formatCurrency } from "@/lib/utils/format";
 import { today } from "@/lib/utils/clock";
 import { useLookups } from "@/hooks/useLookups";
-import { ConnectOffer } from "./ConnectOffer";
+import { ConnectOffer, connectedTotal } from "./ConnectOffer";
 import { ApiError } from "@/lib/api/errors";
 import { cn } from "@/lib/utils/cn";
 import { useFormErrors } from "@/lib/hooks/useFormErrors";
@@ -240,6 +240,16 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
       if (isEdit && editingType === "split") input = { ...input, splits: [] };
     }
 
+    if (!isEdit) {
+      // Connections chosen in the add-time card can't exceed the bill they are for.
+      const shares: [number, number][] = friendPaid && payerFriendId !== "" ? [[payerFriendId, amountNum]] : splitting ? checkedFriends.map((f) => [f, parseFloat(friendShares[f] ?? "") || 0] as [number, number]) : [];
+      for (const [fid, share] of shares) {
+        const chosen = connect[fid] ?? {};
+        if (Object.values(chosen).some((v) => !(Number(v) > 0))) newErrors.connect = "Each connected amount must be above 0.";
+        else if (connectedTotal(chosen) > share + 0.001) newErrors.connect = "The connected amounts are more than the bill they are for.";
+      }
+    }
+
     if (Object.keys(newErrors).length) {
       setErrors(newErrors);
       return;
@@ -462,21 +472,20 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
                   </FormField>
                 )}
 
-                {!isEdit && friendPaid && payerFriendId !== "" && (
+                {!isEdit && friendPaid && payerFriendId !== "" && friends.some((f) => f.id === payerFriendId) && (
                   <ConnectOffer
-                    friendId={payerFriendId}
-                    friendName={friendName(payerFriendId)}
+                    friend={friends.find((f) => f.id === payerFriendId)!}
                     wanted="they_owe_you"
                     billAmount={amountNum}
                     value={connect[payerFriendId] ?? {}}
                     onChange={(next) => setConnect({ [payerFriendId]: next })}
                   />
                 )}
-                {!isEdit && splitting && checkedFriends.map((fid) => (
+                {errors.connect && <p role="alert" className="col-span-full text-[12.5px] text-danger">{errors.connect}</p>}
+                {!isEdit && splitting && checkedFriends.filter((fid) => friends.some((f) => f.id === fid)).map((fid) => (
                   <ConnectOffer
                     key={fid}
-                    friendId={fid}
-                    friendName={friendName(fid)}
+                    friend={friends.find((f) => f.id === fid)!}
                     wanted="you_owe_them"
                     billAmount={parseFloat(friendShares[fid] ?? "") || 0}
                     value={connect[fid] ?? {}}

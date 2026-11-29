@@ -14,6 +14,12 @@ from monetary.infrastructure.repositories import _row, _rows
 _BILL_SELECT = """
 SELECT je.id, je.entry_type, je.description, je.entry_date, je.category_id, je.currency_code,
        p.account_id AS due_account_id, a.counterparty_id AS friend_id,
+       (SELECT a2.id FROM posting p2 JOIN account a2 ON a2.id = p2.account_id
+         WHERE p2.journal_entry_id = je.id AND a2.account_type IN ('ASSET', 'LIABILITY') AND p2.credit_amount > 0
+         LIMIT 1) AS paid_from_account_id,
+       (SELECT a2.name FROM posting p2 JOIN account a2 ON a2.id = p2.account_id
+         WHERE p2.journal_entry_id = je.id AND a2.account_type IN ('ASSET', 'LIABILITY') AND p2.credit_amount > 0
+         LIMIT 1) AS paid_from_account_name,
        CASE WHEN je.entry_type = 'SPLIT' THEN p.debit_amount ELSE p.credit_amount END AS amount,
        COALESCE((SELECT SUM(sp.debit_amount + sp.credit_amount)
                    FROM journal_entry s JOIN posting sp ON sp.journal_entry_id = s.id AND sp.account_id = p.account_id

@@ -43,7 +43,8 @@ def bill_view(bill: dict, owner_tz: str | None) -> dict:
         "entry_id": bill["id"], "friend_id": bill["friend_id"], "type": bill["entry_type"].lower(),
         "direction": direction_of(bill["entry_type"]), "description": bill["description"],
         "date": utc_iso_to_local_date(bill["entry_date"], owner_tz), "currency": bill["currency_code"],
-        "category_id": bill["category_id"], "amount_points": bill["amount"], "paid_points": bill["paid"],
+        "category_id": bill["category_id"],
+        "paid_from_account_id": bill.get("paid_from_account_id"), "paid_from_account_name": bill.get("paid_from_account_name"), "amount_points": bill["amount"], "paid_points": bill["paid"],
         "matched_points": bill["matched"], "remaining_points": remaining(bill), "status": status_of(bill),
     }
 

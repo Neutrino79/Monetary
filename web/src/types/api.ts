@@ -265,6 +265,7 @@ export interface SettlementPlanDto {
 export interface BillDto {
   entryId: Id; friendId: Id; type: "split" | "fronted"; direction: "they_owe_you" | "you_owe_them";
   description: string; date: string; currency: string; categoryId: Id | null;
+  paidFromAccountId?: Id | null; paidFromAccountName?: string | null;
   amount: MoneyDto; paid: MoneyDto; matched: MoneyDto; remaining: MoneyDto; status: "unpaid" | "partial" | "paid";
 }
 

@@ -71,7 +71,7 @@ const toBillStatus = (b: BillStatusDto): BillStatus => ({
 
 export const toBill = (b: BillDto): Bill => ({
   ...toBillStatus(b), entryId: b.entryId, type: b.type, direction: b.direction, description: b.description,
-  date: b.date, currency: b.currency,
+  date: b.date, currency: b.currency, paidFromAccountId: b.paidFromAccountId ?? null, paidFromAccountName: b.paidFromAccountName ?? null,
 });
 
 export const toMatch = (m: MatchDto): BillMatch => ({

@@ -319,6 +319,47 @@ describe('matching bills against each other, and the stack rule', () => {
   })
 })
 
+describe('settling bills together (plan, then pairs and payment in one step)', () => {
+  it('plans oldest-first pairs, records them with the net payment, and reports where each bill was paid from', async () => {
+    const meera = await friendsService.create({ name: 'Meera', email: 'meera@example.com' })
+    const dinner = await transactionsService.create({
+      type: 'split', description: 'Dinner', date: D, amount: 100, accountId: bank.id, categoryId: groceries, yourShare: 0, splits: [{ friendId: meera.id, share: 100 }],
+    })
+    const movie = await transactionsService.create({
+      type: 'split', description: 'Movie', date: D, amount: 40, accountId: card.id, categoryId: groceries, yourShare: 0, splits: [{ friendId: meera.id, share: 40 }],
+    })
+    const taxi = await transactionsService.create({ type: 'fronted', description: 'Taxi', date: D, amount: 30, friendId: meera.id, categoryId: groceries })
+
+    const open = await friendsService.bills(meera.id, true)
+    expect(open.find((b) => b.entryId === dinner.id)).toMatchObject({ paidFromAccountId: bank.id, paidFromAccountName: bank.name })
+    expect(open.find((b) => b.entryId === movie.id)).toMatchObject({ paidFromAccountId: card.id }) // a credit card counts as where you paid from
+    expect(open.find((b) => b.entryId === taxi.id)).toMatchObject({ paidFromAccountId: null, paidFromAccountName: null })
+
+    const plan = await settlementsService.plan({ friendId: meera.id, items: open.map((b) => ({ billId: b.entryId })) })
+    expect(plan).toMatchObject({ direction: 'receive', amount: 110, owedToMe: 140, owedByMe: 30 })
+    expect(plan.pairs).toEqual([{ owedToMeId: dinner.id, owedByMeId: taxi.id, amount: 30 }])
+
+    const bankBefore = await bal(bank.id)
+    await settlementsService.create({
+      friendId: meera.id, accountId: bank.id, date: D, matches: plan.pairs,
+      allocations: plan.allocations.map((a) => ({ billId: a.billId, amount: a.amount })),
+    })
+    expect(await bal(bank.id)).toBe(bankBefore + 110)
+    expect(await friendsService.bills(meera.id, true)).toEqual([])
+    expect((await friendsService.balances()).find((b) => b.friendId === meera.id)?.balance).toBe(0)
+
+    // pairs only: no money moves and no account is touched
+    const a = await transactionsService.create({ type: 'split', description: 'A', date: D, amount: 20, accountId: bank.id, categoryId: groceries, yourShare: 0, splits: [{ friendId: meera.id, share: 20 }] })
+    const b = await transactionsService.create({ type: 'fronted', description: 'B', date: D, amount: 20, friendId: meera.id, categoryId: groceries })
+    const none = await settlementsService.plan({ friendId: meera.id, items: [{ billId: a.id }, { billId: b.id }] })
+    expect(none).toMatchObject({ direction: 'none', amount: 0, allocations: [] })
+    const before = await bal(bank.id)
+    expect(await settlementsService.create({ friendId: meera.id, accountId: bank.id, date: D, allocations: [], matches: none.pairs })).toEqual([])
+    expect(await bal(bank.id)).toBe(before)
+
+  })
+})
+
 describe('tags', () => {
   it('tags a transaction, filters and groups by the tag, and manages tags', async () => {
     const { tagsService } = await import('@/lib/api/services/tagsService')

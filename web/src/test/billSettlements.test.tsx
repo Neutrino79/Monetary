@@ -22,6 +22,7 @@ const rahul: Friend = { id: 11, name: 'Rahul', email: 'r@example.com', phone: nu
 const money = (points: number) => ({ points, major: `INR ${(points / 100).toFixed(2)}`, currency: 'INR' })
 const bill = (entryId: number, description: string, date: string, direction: string, amount: number, remaining = amount) => ({
   entryId, friendId: 11, type: direction === 'they_owe_you' ? 'split' : 'fronted', direction, description, date, currency: 'INR', categoryId: 7,
+  paidFromAccountId: direction === 'they_owe_you' ? 1 : null, paidFromAccountName: direction === 'they_owe_you' ? 'HDFC Savings' : null,
   amount: money(amount), paid: money(amount - remaining), matched: money(0), remaining: money(remaining), status: remaining === amount ? 'unpaid' : 'partial',
 })
 const txnDto = (over: Record<string, unknown>) => ({
@@ -94,16 +95,34 @@ afterEach(() => vi.unstubAllGlobals())
 const wrap = (ui: React.ReactElement) =>
   render(<QueryClientProvider client={queryClient}><ToastProvider><MemoryRouter>{ui}</MemoryRouter></ToastProvider></QueryClientProvider>)
 
+/** Open the "Choose bills" popup from the settle form and tick the named bills, then add them. */
+async function choose(user: ReturnType<typeof userEvent.setup>, names: string[]) {
+  const dialog = await screen.findByRole('dialog', { name: /Settle up/ })
+  await user.click(await within(dialog).findByRole('button', { name: /Choose bills/ }))
+  const picker = await screen.findByRole('dialog', { name: /Choose bills/ })
+  for (const n of names) await user.click(await within(picker).findByRole('checkbox', { name: `Choose ${n}` }))
+  await user.click(within(picker).getByRole('button', { name: /^Add \d+ bill/ }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: /Choose bills/ })).toBeNull())
+  return dialog
+}
+
 describe('settle form', () => {
-  it('ticks bills in both directions, shows the net and the pairing, and records pairs and payment together', async () => {
-    const user = userEvent.setup()
+  it('starts empty with the Record button off and the reason in words', async () => {
     wrap(<SettleForm friend={rahul} open onOpenChange={() => {}} />)
     const dialog = await screen.findByRole('dialog')
-    for (const n of [/Settle Dinner/, /Settle Movie/, /Settle Taxi/]) await user.click(await within(dialog).findByRole('checkbox', { name: n }))
-    // Dinner 300 + Movie 200 = 500 they owe, Taxi 100 you owe: Rahul pays 400
+    const record = await within(dialog).findByRole('button', { name: /Record payment/ })
+    expect(record).toBeDisabled()
+    expect(record).toHaveAttribute('title', 'Choose at least one bill.')
+    expect(within(dialog).getByText('Choose at least one bill.')).toBeInTheDocument()
+  })
+
+  it('picks bills in a popup, then shows the net and the pairing and records pairs and payment together', async () => {
+    const user = userEvent.setup()
+    wrap(<SettleForm friend={rahul} open onOpenChange={() => {}} />)
+    const dialog = await choose(user, ['Dinner', 'Movie', 'Taxi'])
     await waitFor(() => expect(within(dialog).getByText(/Rahul pays you/)).toBeInTheDocument())
     expect(within(dialog).getByText(/Taxi .*is set against Dinner/)).toBeInTheDocument()
-    expect(within(dialog).getByText(/then pays Dinner .* and Movie/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/pays Dinner .* and Movie/)).toBeInTheDocument()
     const record = within(dialog).getByRole('button', { name: /Record/ })
     await waitFor(() => expect(record).toBeEnabled())
     await user.click(record)
@@ -114,26 +133,116 @@ describe('settle form', () => {
     })
   })
 
-  it('lets the pairs be changed by hand and reset to oldest first', async () => {
+  it('shows where each bill was paid from: the account for a split, the friend for their expense', async () => {
     const user = userEvent.setup()
     wrap(<SettleForm friend={rahul} open onOpenChange={() => {}} />)
+    const dialog = await choose(user, ['Dinner', 'Taxi'])
+    expect(within(dialog).getAllByText('HDFC Savings').length).toBeGreaterThan(0)
+    expect(within(dialog).getByText('Rahul paid')).toBeInTheDocument()
+  })
+
+  it('keeps Record off with a reason when an amount is more than what is left', async () => {
+    const user = userEvent.setup()
+    wrap(<SettleForm friend={rahul} open onOpenChange={() => {}} />)
+    const dialog = await choose(user, ['Dinner'])
+    const amount = within(dialog).getByRole('textbox', { name: /Amount for Dinner/ })
+    await user.clear(amount)
+    await user.type(amount, '999')
+    const record = within(dialog).getByRole('button', { name: /Record/ })
+    expect(record).toBeDisabled()
+    expect(record).toHaveAttribute('title', expect.stringMatching(/at most what is left/))
+    expect(within(dialog).getByText(/Check the amounts/)).toBeInTheDocument()
+    await user.clear(amount)
+    await user.type(amount, '120')
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /Record/ })).toBeEnabled())
+  })
+
+  it('lets a chosen bill be removed again', async () => {
+    const user = userEvent.setup()
+    wrap(<SettleForm friend={rahul} open onOpenChange={() => {}} />)
+    const dialog = await choose(user, ['Dinner', 'Movie'])
+    await user.click(within(dialog).getByRole('button', { name: 'Remove Dinner' }))
+    expect(within(dialog).queryByRole('textbox', { name: /Amount for Dinner/ })).toBeNull()
+    expect(within(dialog).getByRole('textbox', { name: /Amount for Movie/ })).toBeInTheDocument()
+  })
+
+  it('folds a long choice into "+N more" so the screen stays on one page', async () => {
+    const user = userEvent.setup()
+    bills = Array.from({ length: 6 }, (_, i) => bill(40 + i, `Bill ${i + 1}`, `2026-09-0${i + 1}`, 'they_owe_you', 10000))
+    wrap(<SettleForm friend={rahul} open onOpenChange={() => {}} />)
     const dialog = await screen.findByRole('dialog')
-    for (const n of [/Settle Dinner/, /Settle Movie/, /Settle Taxi/]) await user.click(await within(dialog).findByRole('checkbox', { name: n }))
+    await user.click(await within(dialog).findByRole('button', { name: /Choose bills/ }))
+    const picker = await screen.findByRole('dialog', { name: /Choose bills/ })
+    await user.click(within(picker).getByRole('checkbox', { name: 'Select all owed to you' }))
+    await user.click(within(picker).getByRole('button', { name: 'Add 6 bills' }))
+    expect(await within(dialog).findByText(/\+2 more bills, show all/)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('textbox', { name: /Amount for Bill 6/ })).toBeNull()
+    await user.click(within(dialog).getByText(/\+2 more bills, show all/))
+    expect(within(dialog).getByRole('textbox', { name: /Amount for Bill 6/ })).toBeInTheDocument()
+  })
+
+  it('lets the pairs be changed by hand in a popup and reset to oldest first', async () => {
+    const user = userEvent.setup()
+    wrap(<SettleForm friend={rahul} open onOpenChange={() => {}} />)
+    const dialog = await choose(user, ['Dinner', 'Movie', 'Taxi'])
     await user.click(await within(dialog).findByRole('button', { name: 'Edit pairs' }))
-    await user.click(await within(dialog).findByRole('button', { name: /Remove connection Taxi to Dinner/ }))
-    await user.click(within(dialog).getByRole('button', { name: /You owe: Taxi/ }))
-    await user.click(within(dialog).getByRole('button', { name: /owes you: Movie/ }))
+    const pairs = await screen.findByRole('dialog', { name: 'Edit pairs' })
+    await user.click(await within(pairs).findByRole('button', { name: /Remove connection Taxi to Dinner/ }))
+    await user.click(within(pairs).getByRole('button', { name: /You owe: Taxi/ }))
+    await user.click(within(pairs).getByRole('button', { name: /owes you: Movie/ }))
     await waitFor(() => expect(within(dialog).getByText(/Taxi .*is set against Movie/)).toBeInTheDocument())
-    await user.click(within(dialog).getByRole('button', { name: 'Reset to oldest first' }))
+    await user.click(within(pairs).getByRole('button', { name: 'Reset to oldest first' }))
     await waitFor(() => expect(within(dialog).getByText(/Taxi .*is set against Dinner/)).toBeInTheDocument())
   })
 
-  it('blocks recording while old payments are unlinked', async () => {
+  it('blocks recording while old payments are unlinked, with the reason shown', async () => {
     unassigned = [txnDto({ id: 9 })]
     wrap(<SettleForm friend={rahul} open onOpenChange={() => {}} />)
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(/not tied to a bill yet/)
     expect(within(dialog).getByRole('button', { name: /Record/ })).toBeDisabled()
+  })
+})
+
+describe('choose bills popup', () => {
+  async function open() {
+    const user = userEvent.setup()
+    bills = [...(bills as ReturnType<typeof bill>[]), bill(34, 'Hotel', '2026-09-20', 'they_owe_you', 40000), bill(35, 'Fuel', '2026-09-22', 'you_owe_them', 15000)]
+    wrap(<SettleForm friend={rahul} open onOpenChange={() => {}} />)
+    const dialog = await screen.findByRole('dialog')
+    await user.click(await within(dialog).findByRole('button', { name: /Choose bills/ }))
+    return { user, picker: await screen.findByRole('dialog', { name: /Choose bills/ }) }
+  }
+
+  it('searches and filters the list', async () => {
+    const { user, picker } = await open()
+    await user.type(within(picker).getByRole('textbox', { name: 'Search bills' }), 'hot')
+    expect(within(picker).getByRole('checkbox', { name: 'Choose Hotel' })).toBeInTheDocument()
+    expect(within(picker).queryByRole('checkbox', { name: 'Choose Dinner' })).toBeNull()
+    await user.clear(within(picker).getByRole('textbox', { name: 'Search bills' }))
+    await user.click(within(picker).getByRole('button', { name: 'You owe' }))
+    expect(within(picker).queryByRole('checkbox', { name: 'Choose Dinner' })).toBeNull()
+    expect(within(picker).getByRole('checkbox', { name: 'Choose Fuel' })).toBeInTheDocument()
+  })
+
+  it('picks the oldest bills until an amount, and counts what is selected', async () => {
+    const { user, picker } = await open()
+    const pick = within(picker).getByRole('button', { name: 'Pick' })
+    expect(pick).toBeDisabled()
+    await user.type(within(picker).getByRole('textbox', { name: 'Quick pick amount' }), '400')
+    await user.click(pick)
+    // Dinner 300 + Movie 200 reaches 400; Hotel is not needed
+    expect(within(picker).getByRole('checkbox', { name: 'Choose Dinner' })).toBeChecked()
+    expect(within(picker).getByRole('checkbox', { name: 'Choose Movie' })).toBeChecked()
+    expect(within(picker).getByRole('checkbox', { name: 'Choose Hotel' })).not.toBeChecked()
+    expect(within(picker).getByText('2 selected')).toBeInTheDocument()
+  })
+
+  it('shows each bill with its paid-from account and keeps Done off until something is ticked', async () => {
+    const { picker } = await open()
+    expect(within(picker).getAllByText('HDFC Savings').length).toBeGreaterThan(0)
+    expect(within(picker).getAllByText('Rahul paid').length).toBe(2)
+    expect(within(picker).getByRole('button', { name: 'Done' })).toBeDisabled()
   })
 })
 
@@ -146,21 +255,65 @@ describe('connect screen', () => {
     await waitFor(() => expect(calls.find((c) => c.path === '/matches')).toBeTruthy())
     expect(calls.find((c) => c.path === '/matches')!.body).toMatchObject({ friendId: 11, owedToMeId: 31, owedByMeId: 33, amount: '100.00' })
   })
+
+  it('shows a locked connection with its explanation and no way to change or remove it', async () => {
+    matches = [{ id: 7, friendId: 11, amount: money(5000), owedToMe: { entryId: 31, description: 'Dinner', date: 'x' }, owedByMe: { entryId: 33, description: 'Taxi', date: 'x' }, locked: true, createdAt: 'x', updatedAt: 'x' }]
+    wrap(<ConnectBills friend={rahul} open onOpenChange={() => {}} />)
+    const remove = await screen.findByRole('button', { name: /Remove connection Taxi to Dinner/ })
+    expect(remove).toBeDisabled()
+    expect(remove).toHaveAttribute('title', expect.stringMatching(/payment rests on this connection/))
+    expect(screen.getByRole('textbox', { name: /Amount connected/ })).toBeDisabled()
+    expect(screen.getByText(/A payment rests on this/)).toBeInTheDocument()
+  })
 })
 
 describe('add-time offer', () => {
-  it('offers the friend’s open bills the other way and fills in the amount when one is ticked', async () => {
-    const user = userEvent.setup()
+  const offer = (over: Partial<React.ComponentProps<typeof ConnectOffer>> = {}) => {
     const seen: Record<number, string>[] = []
-    wrap(<ConnectOffer friendId={11} friendName="Rahul" wanted="they_owe_you" billAmount={150} value={{}} onChange={(v) => seen.push(v)} />)
-    expect(await screen.findByText(/Connect to something Rahul owes you\?/)).toBeInTheDocument()
-    await user.click(screen.getByRole('checkbox', { name: 'Connect to Dinner' }))
+    const ui = (value: Record<number, string>) => (
+      <ConnectOffer friend={rahul} wanted="they_owe_you" billAmount={150} value={value} onChange={(v) => seen.push(v)} {...over} />
+    )
+    return { seen, ui }
+  }
+
+  it('is one short card; Choose bills opens the popup with the friend’s bills the other way and fills in the amount', async () => {
+    const user = userEvent.setup()
+    const { seen, ui } = offer()
+    wrap(ui({}))
+    expect(await screen.findByText(/Net this against something Rahul owes you\?/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Choose bills' }))
+    const picker = await screen.findByRole('dialog', { name: /Choose bills to net against/ })
+    expect(within(picker).queryByRole('checkbox', { name: 'Choose Taxi' })).toBeNull() // only what Rahul owes you
+    await user.click(within(picker).getByRole('checkbox', { name: 'Choose Dinner' }))
+    await user.click(within(picker).getByRole('button', { name: 'Add 1 bill' }))
     expect(seen.at(-1)).toEqual({ 31: '150.00' })
+  })
+
+  it('shows the chosen bills as tags with the effect on the new bill', async () => {
+    const { ui } = offer()
+    wrap(ui({ 31: '100.00' }))
+    expect(await screen.findByRole('textbox', { name: /Amount to connect to Dinner/ })).toHaveValue('100.00')
+    expect(screen.getByText(/you will owe Rahul/)).toBeInTheDocument()
+  })
+
+  it('warns when the connected amounts are more than the bill', async () => {
+    const { ui } = offer()
+    wrap(ui({ 31: '100.00', 32: '100.00' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/more than this bill/)
+  })
+
+  it('keeps Choose bills off until the amount is entered', async () => {
+    const { ui } = offer({ billAmount: 0 })
+    wrap(ui({}))
+    const choose = await screen.findByRole('button', { name: 'Choose bills' })
+    expect(choose).toBeDisabled()
+    expect(choose).toHaveAttribute('title', 'Enter the amount first.')
   })
 
   it('is hidden when there is nothing to connect to', async () => {
     bills = [bill(33, 'Taxi', '2026-09-12', 'you_owe_them', 10000)]
-    wrap(<ConnectOffer friendId={11} friendName="Rahul" wanted="they_owe_you" billAmount={150} value={{}} onChange={() => {}} />)
+    const { ui } = offer()
+    wrap(ui({}))
     await new Promise((r) => setTimeout(r, 50))
     expect(screen.queryByTestId('connect-offer')).toBeNull()
   })
