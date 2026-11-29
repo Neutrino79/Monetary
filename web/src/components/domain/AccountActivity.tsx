@@ -116,7 +116,7 @@ export function AccountActivity({ account, open, onOpenChange }: { account: Acco
         )}
       </Drawer>
       <ReconcileForm account={account} open={reconcileOpen} onOpenChange={setReconcileOpen} />
-      <TxnDetailDrawer txn={selected.data ?? null} open={openId != null && !!selected.data} onOpenChange={(o) => !o && setOpenId(undefined)} />
+      <TxnDetailDrawer txn={selected.data ?? null} open={openId != null && !!selected.data} onOpenChange={(o) => !o && setOpenId(undefined)} parent={{ label: `${account.name} activity`, onCloseAll: () => onOpenChange(false) }} />
     </>
   );
 }
