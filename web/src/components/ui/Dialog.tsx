@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Dialog } from "radix-ui";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { IconButton } from "./primitives";
 
@@ -56,13 +56,15 @@ interface DrawerProps extends BaseProps {
   hideTitle?: boolean;
   /** A fixed block under the header that does not scroll with the body (a balance, a summary). */
   hero?: ReactNode;
+  /** A back arrow beside the close button: one step back to the page named by `label` (shown as its tooltip). */
+  back?: { label: string; onClick: () => void };
 }
 
 /**
  * Detail panel: slides in from the right on a wide screen and rises from the bottom as a sheet on a phone.
  * The header and the action bar stay put; only the body scrolls.
  */
-export function Drawer({ open, onOpenChange, title, subtitle, eyebrow, hideTitle, hero, children, footer }: DrawerProps) {
+export function Drawer({ open, onOpenChange, title, subtitle, eyebrow, hideTitle, hero, back, children, footer }: DrawerProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -87,11 +89,18 @@ export function Drawer({ open, onOpenChange, title, subtitle, eyebrow, hideTitle
                 <Dialog.Description className="sr-only">{title}</Dialog.Description>
               )}
             </div>
-            <Dialog.Close asChild>
-              <IconButton aria-label="Close" className="-mr-2 -mt-1 h-11 w-11">
-                <X size={18} />
-              </IconButton>
-            </Dialog.Close>
+            <div className="-mr-2 -mt-1 flex flex-none items-center">
+              {back && (
+                <IconButton aria-label={back.label} title={back.label} className="h-11 w-11" onClick={back.onClick}>
+                  <ArrowLeft size={18} />
+                </IconButton>
+              )}
+              <Dialog.Close asChild>
+                <IconButton aria-label="Close" title={back ? "Close everything" : undefined} className="h-11 w-11">
+                  <X size={18} />
+                </IconButton>
+              </Dialog.Close>
+            </div>
           </div>
           {hero}
           <div className="flex-1 overflow-y-auto overscroll-contain p-5">{children}</div>

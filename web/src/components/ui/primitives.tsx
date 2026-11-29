@@ -18,7 +18,7 @@ export function IconButton({ className, children, ...props }: ButtonHTMLAttribut
 
 export function Badge({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold", className)}>
+    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold", className)}>
       {children}
     </span>
   );

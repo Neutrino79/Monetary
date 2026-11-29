@@ -80,13 +80,13 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-function open(txn: Transaction = purchase) {
+function open(txn: Transaction = purchase, parent?: { label: string; onCloseAll: () => void }) {
   const onOpenChange = vi.fn()
   render(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <MemoryRouter>
-          <TxnDetailDrawer txn={txn} open onOpenChange={onOpenChange} />
+          <TxnDetailDrawer txn={txn} open onOpenChange={onOpenChange} parent={parent} />
         </MemoryRouter>
       </ToastProvider>
     </QueryClientProvider>,
@@ -119,7 +119,7 @@ describe('refunds on a purchase', () => {
     await u.click(await screen.findByRole('button', { name: /Refund — Headphones and case/ }))
     // now looking at the refund: it names and links its purchase
     expect(await screen.findByText('Refund of')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Back to purchase/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Back to Headphones and case/ })).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: /Headphones and case \(₹500\)/ }))
     // and we are on the purchase again, with its refund list
     expect(await screen.findByText('₹200.00 of ₹500.00 refunded')).toBeInTheDocument()
@@ -142,15 +142,56 @@ describe('refunds on a purchase', () => {
     open(refundAsTxn())
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /Headphones and case \(₹500\)/ }))
-    expect(await screen.findByRole('button', { name: 'Back to refund' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Back to Refund — Headphones and case/ })).toBeInTheDocument()
   })
 
   it('Back returns to where you came from', async () => {
     open()
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /Refund — Headphones and case/ }))
-    await u.click(await screen.findByRole('button', { name: /Back to purchase/ }))
+    await u.click(await screen.findByRole('button', { name: /Back to Headphones and case/ }))
     expect(await screen.findByText('₹200.00 of ₹500.00 refunded')).toBeInTheDocument()
+  })
+
+  it('has no Back arrow on a first-level drawer with no parent', async () => {
+    open()
+    await screen.findByText('₹200.00 of ₹500.00 refunded')
+    expect(screen.queryByRole('button', { name: /^Back/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+  })
+
+  it('The back arrow names the page it returns to', async () => {
+    open(purchase, { label: 'statement with Rahul', onCloseAll: vi.fn() })
+    const u = userEvent.setup()
+    await u.click(await screen.findByRole('button', { name: /Refund — Headphones and case/ }))
+    const back = await screen.findByRole('button', { name: 'Back to Headphones and case' })
+    expect(back).toHaveAttribute('title', 'Back to Headphones and case')
+    await u.click(back)
+    expect(await screen.findByText('₹200.00 of ₹500.00 refunded')).toBeInTheDocument()
+  })
+
+  it('opened from another drawer: Back closes only this one, the cross closes both', async () => {
+    const onCloseAll = vi.fn()
+    const onOpenChange = open(purchase, { label: 'statement with Rahul', onCloseAll })
+    const u = userEvent.setup()
+    const back = await screen.findByRole('button', { name: 'Back to statement with Rahul' })
+    await u.click(back)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onCloseAll).not.toHaveBeenCalled()
+    onOpenChange.mockClear()
+    await u.click(screen.getByRole('button', { name: 'Close' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onCloseAll).toHaveBeenCalledTimes(1)
+  })
+
+  it('the cross from deep in the trail closes the whole stack', async () => {
+    const onCloseAll = vi.fn()
+    const onOpenChange = open(purchase, { label: 'statement with Rahul', onCloseAll })
+    const u = userEvent.setup()
+    await u.click(await screen.findByRole('button', { name: /Refund — Headphones and case/ }))
+    await u.click(await screen.findByRole('button', { name: 'Close' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onCloseAll).toHaveBeenCalledTimes(1)
   })
 
   it('opens the refund form on what is left, tells you what was refunded, and records the next refund', async () => {
