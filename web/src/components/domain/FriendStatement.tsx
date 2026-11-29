@@ -148,7 +148,7 @@ export function FriendStatement({ friend, open, onOpenChange }: { friend: Friend
       <SettleForm friend={friend} open={settleOpen} onOpenChange={setSettleOpen} />
       <LinkPaymentsDialog friend={friend} open={linkOpen} onOpenChange={setLinkOpen} />
       <ConnectBills friend={friend} open={matchOpen} onOpenChange={setMatchOpen} />
-      <TxnDetailDrawer txn={selected.data ?? null} open={openId != null && !!selected.data} onOpenChange={(o) => !o && setOpenId(undefined)} />
+      <TxnDetailDrawer txn={selected.data ?? null} open={openId != null && !!selected.data} onOpenChange={(o) => !o && setOpenId(undefined)} parent={{ label: `statement with ${friend.name}`, onCloseAll: () => onOpenChange(false) }} />
     </>
   );
 }

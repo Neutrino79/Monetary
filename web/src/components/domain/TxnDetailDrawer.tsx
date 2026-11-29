@@ -73,7 +73,14 @@ function LinkedTxnRow({ t, hint, onOpen }: { t: Transaction; hint?: string; onOp
   );
 }
 
-export function TxnDetailDrawer({ txn: base, open, onOpenChange }: { txn: Transaction | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+/**
+ * `parent` is set when this drawer was opened from another one (a friend statement, an account's activity): Back then
+ * returns to it, and Cancel closes both through `onCloseAll`.
+ */
+export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
+  txn: Transaction | null; open: boolean; onOpenChange: (open: boolean) => void;
+  parent?: { label: string; onCloseAll: () => void };
+}) {
   // Following a link (a refund's purchase, a purchase's refund) stacks transactions on top of the one first opened.
   const [trail, setTrail] = useState<Transaction[]>([]);
   useEffect(() => setTrail([]), [base?.id, open]);
@@ -131,7 +138,14 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange }: { txn: Transa
       const at = prev.findIndex((x) => x.id === t.id);
       return at >= 0 ? prev.slice(0, at + 1) : [...prev, t];
     });
-  const backLabel = previous ? (previous.type === "refund" ? "Back to refund" : previous.type === "expense" ? "Back to purchase" : `Back to ${previous.description}`) : "";
+  // Back goes one step: to the transaction we came from, or (at the start of the trail) to the drawer that opened this one.
+  const backTarget = trail.length > 0 && previous ? previous.description : (parent?.label ?? null);
+  const backLabel = backTarget ? `Back to ${backTarget}` : "";
+  const goBack = () => (trail.length > 0 ? setTrail((prev) => prev.slice(0, -1)) : onOpenChange(false));
+  const cancelAll = () => {
+    onOpenChange(false);
+    parent?.onCloseAll();
+  };
 
   const editable = ["income", "expense", "transfer", "split", "fronted"].includes(txn.type) && txn.status === "posted";
   const isRefund = txn.type === "refund" && txn.status === "posted";
@@ -218,35 +232,44 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange }: { txn: Transa
         hideTitle
         eyebrow="Transaction"
         footer={
-          editable || isRefund || canRefund || deletable ? (
-            <>
-              {(editable || isRefund) && <Button title={dependentNote ?? undefined} onClick={() => (isRefund ? setRefundEditOpen(true) : setEditOpen(true))}>{isRefund ? "Edit refund" : "Edit"}</Button>}
-              {canRefund && (
-                <Button variant="secondary" disabled={fullyRefunded} onClick={() => setRefundOpen(true)}>
-                  {fullyRefunded ? "Fully refunded" : "Record refund"}
-                </Button>
+          backTarget || editable || isRefund || canRefund || deletable ? (
+            <div className="flex w-full flex-wrap items-center gap-x-1 gap-y-2">
+              {backTarget && (
+                <div className="flex gap-1 [&>*]:min-h-11 [&>*]:px-3">
+                  <Button variant="ghost" aria-label={backLabel} title={backLabel} onClick={goBack}>
+                    <ArrowLeft size={15} aria-hidden="true" /> Back
+                  </Button>
+                  <Button variant="ghost" onClick={cancelAll}>
+                    Cancel
+                  </Button>
+                </div>
               )}
-              {deletable && (
-                <Button
-                  variant="secondary"
-                  aria-label="Delete"
-                  title={dependentNote ? `Delete. ${dependentNote}` : "Delete"}
-                  disabledReason={txn.type === "expense" && refunds.length > 0 ? `Delete its ${refunds.length === 1 ? "refund" : `${refunds.length} refunds`} first (open one from the Refunds list), then delete the purchase.` : null}
-                  className="flex-none! w-11 px-0 text-danger"
-                  onClick={() => setConfirmDelete(true)}
-                >
-                  <Trash2 size={17} />
-                </Button>
+              {(editable || isRefund || canRefund || deletable) && (
+                <div className="ml-auto flex min-w-0 flex-1 gap-2 [&>*]:min-h-11 [&>*]:flex-1 sm:flex-none sm:[&>*]:flex-none">
+                  {(editable || isRefund) && <Button title={dependentNote ?? undefined} onClick={() => (isRefund ? setRefundEditOpen(true) : setEditOpen(true))}>{isRefund ? "Edit refund" : "Edit"}</Button>}
+                  {canRefund && (
+                    <Button variant="secondary" disabled={fullyRefunded} onClick={() => setRefundOpen(true)}>
+                      {fullyRefunded ? "Fully refunded" : "Record refund"}
+                    </Button>
+                  )}
+                  {deletable && (
+                    <Button
+                      variant="secondary"
+                      aria-label="Delete"
+                      title={dependentNote ? `Delete. ${dependentNote}` : "Delete"}
+                      disabledReason={txn.type === "expense" && refunds.length > 0 ? `Delete its ${refunds.length === 1 ? "refund" : `${refunds.length} refunds`} first (open one from the Refunds list), then delete the purchase.` : null}
+                      className="flex-none! w-11 px-0 text-danger"
+                      onClick={() => setConfirmDelete(true)}
+                    >
+                      <Trash2 size={17} />
+                    </Button>
+                  )}
+                </div>
               )}
-            </>
+            </div>
           ) : undefined
         }
       >
-        {trail.length > 0 && previous && (
-          <button type="button" onClick={() => setTrail((prev) => prev.slice(0, -1))} className="mb-3 inline-flex items-center gap-1.5 text-[12.8px] font-medium text-accent hover:underline">
-            <ArrowLeft size={14} aria-hidden="true" /> {backLabel}
-          </button>
-        )}
         <div className="mb-5 overflow-hidden rounded-2xl border border-line bg-paper-sunken">
           <div className="flex flex-col items-center px-5 pb-6 pt-6 text-center">
             <TxnIconChip txn={txn} size={52} />
