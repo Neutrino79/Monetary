@@ -190,9 +190,10 @@ describe('refunds on a purchase', () => {
   it('does not offer to delete a purchase that still has refunds, and says why', async () => {
     open()
     const u = userEvent.setup()
-    await u.click(await screen.findByRole('button', { name: 'Delete' }))
-    expect(await screen.findByText('This purchase has refunds')).toBeInTheDocument()
-    expect(screen.getByText(/Delete the refund first/)).toBeInTheDocument()
+    const del = await screen.findByRole('button', { name: 'Delete' })
+    await waitFor(() => expect(del).toBeDisabled())
+    expect(del).toHaveAttribute('title', expect.stringMatching(/Delete its refund first/))
+    await u.click(del)
     expect(deleted).toHaveLength(0)
   })
 })

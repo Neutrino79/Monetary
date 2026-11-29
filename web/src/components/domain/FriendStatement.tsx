@@ -1,11 +1,13 @@
 import { Fragment, useState } from "react";
 import { HandCoins } from "lucide-react";
 import type { Friend } from "@/types";
-import { useFriendBalances, useFriendStatement, useTransaction } from "@/hooks/queries";
+import { useFriendBalances, useFriendBills, useFriendStatement, useTransaction, useUnassignedPayments } from "@/hooks/queries";
 import { Drawer } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 import { Avatar, EmptyState, Skeleton } from "@/components/ui/primitives";
 import { SettleForm } from "@/components/domain/SettleForm";
+import { LinkPaymentsDialog } from "@/components/domain/LinkPaymentsDialog";
+import { ConnectBills } from "@/components/domain/ConnectBills";
 import { TxnDetailDrawer } from "@/components/domain/TxnDetailDrawer";
 import { formatCurrency, formatDate } from "@/lib/utils/format";
 import { balanceSentence, describeStatementRow, groupByMonth, statementTotals } from "@/lib/utils/statement";
@@ -19,6 +21,13 @@ export function FriendStatement({ friend, open, onOpenChange }: { friend: Friend
   const { data: balances = [] } = useFriendBalances();
   const [openId, setOpenId] = useState<number | undefined>();
   const [settleOpen, setSettleOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [matchOpen, setMatchOpen] = useState(false);
+  const unassigned = useUnassignedPayments(open ? friend?.id : undefined);
+  const openBills = useFriendBills(open ? friend?.id : undefined, true);
+  const hasBills = (openBills.data?.length ?? 0) > 0;
+  const bothWays = (openBills.data ?? []).some((b) => b.direction === "they_owe_you") && (openBills.data ?? []).some((b) => b.direction === "you_owe_them");
+  const unlinked = (unassigned.data?.length ?? 0) > 0;
   const selected = useTransaction(openId);
 
   if (!friend) return null;
@@ -68,11 +77,35 @@ export function FriendStatement({ friend, open, onOpenChange }: { friend: Friend
         subtitle={balanceSentence(balance, friend.name)}
         hero={hero}
         footer={
-          <Button variant={balance < 0 ? "primary" : "secondary"} disabled={balance === 0} onClick={() => setSettleOpen(true)}>
+          <Button
+            variant={balance < 0 ? "primary" : "secondary"}
+            disabledReason={openBills.isLoading ? null : !hasBills && balance === 0 ? `Nothing is left to settle with ${friend.name}.` : unlinked ? `Link ${friend.name}'s earlier payments to their bills first.` : null}
+            onClick={() => setSettleOpen(true)}
+          >
             <HandCoins size={14} /> {balance < 0 ? `Pay back ${formatCurrency(-balance, true)}` : "Settle up"}
           </Button>
         }
       >
+        {(unassigned.data?.length ?? 0) > 0 && (
+          <div role="alert" className="mb-4 rounded-xl border border-warn/40 bg-warn/10 p-3 text-[13px]">
+            {unassigned.data!.length} payment{unassigned.data!.length === 1 ? "" : "s"} with {friend.name} {unassigned.data!.length === 1 ? "is" : "are"} not tied to a bill yet. Link {unassigned.data!.length === 1 ? "it" : "them"} to the bills they paid before recording new payments.
+            <div className="mt-2">
+              <Button size="sm" variant="secondary" onClick={() => setLinkOpen(true)}>
+                Link payment{unassigned.data!.length === 1 ? "" : "s"}
+              </Button>
+            </div>
+          </div>
+        )}
+        <div className="mb-3 flex justify-end">
+          <Button
+            size="sm"
+            variant="ghost"
+            disabledReason={openBills.isLoading ? null : !bothWays ? `Connecting needs an open bill each way: something ${friend.name} owes you and something you owe ${friend.name}.` : null}
+            onClick={() => setMatchOpen(true)}
+          >
+            Connect bills
+          </Button>
+        </div>
         {statement.isLoading ? (
           <Skeleton className="h-40 w-full rounded-xl" />
         ) : statement.isError ? (
@@ -113,6 +146,8 @@ export function FriendStatement({ friend, open, onOpenChange }: { friend: Friend
       </Drawer>
 
       <SettleForm friend={friend} open={settleOpen} onOpenChange={setSettleOpen} />
+      <LinkPaymentsDialog friend={friend} open={linkOpen} onOpenChange={setLinkOpen} />
+      <ConnectBills friend={friend} open={matchOpen} onOpenChange={setMatchOpen} />
       <TxnDetailDrawer txn={selected.data ?? null} open={openId != null && !!selected.data} onOpenChange={(o) => !o && setOpenId(undefined)} />
     </>
   );

@@ -1,12 +1,13 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { Branding, Id, MonthSpan } from "@/types";
-import type { TransactionFilters } from "@/types/api";
+import type { SettlementPlanInput, TransactionFilters } from "@/types/api";
 import { appConfig } from "@/config/app";
 import { useAuthStore } from "@/store/authStore";
 import { metaService } from "@/lib/api/services/metaService";
 import { accountsService } from "@/lib/api/services/accountsService";
 import { categoriesService } from "@/lib/api/services/categoriesService";
 import { incomeSourcesService } from "@/lib/api/services/incomeSourcesService";
+import { settlementsService } from "@/lib/api/services/settlementsService";
 import { friendsService } from "@/lib/api/services/friendsService";
 import { transactionsService } from "@/lib/api/services/transactionsService";
 import { reportsService } from "@/lib/api/services/reportsService";
@@ -26,6 +27,9 @@ export const qk = {
   friendBalances: ["friends", "balances"] as const,
   accountStatement: (id: Id) => ["accounts", "statement", id] as const,
   friendStatement: (id: Id) => ["friends", "statement", id] as const,
+  friendBills: (id: Id, open: boolean) => ["friends", "bills", id, open] as const,
+  friendMatches: (id: Id) => ["friends", "matches", id] as const,
+  unassignedPayments: (id: Id) => ["friends", "unassigned", id] as const,
   transactions: (f: TransactionFilters) => ["transactions", f] as const,
   transactionGroups: (f: TransactionFilters) => ["transactions", "groups", f] as const,
   transaction: (id: Id) => ["transaction", id] as const,
@@ -100,6 +104,31 @@ export function useAccountStatement(id: Id | undefined) {
 
 export function useFriendStatement(id: Id | undefined) {
   return useQuery({ queryKey: qk.friendStatement(id ?? 0), queryFn: () => friendsService.statement(id!), enabled: id != null });
+}
+
+/** The splits a friend owes you and the expenses they paid for you, with paid / matched / remaining. */
+export function useFriendBills(id: Id | undefined, onlyOpen = false) {
+  return useQuery({ queryKey: qk.friendBills(id ?? 0, onlyOpen), queryFn: () => friendsService.bills(id!, onlyOpen), enabled: id != null });
+}
+
+export function useFriendMatches(id: Id | undefined) {
+  return useQuery({ queryKey: qk.friendMatches(id ?? 0), queryFn: () => friendsService.matches(id!), enabled: id != null });
+}
+
+/** What settling these bills together comes to (pairs, net payment). Nothing is written; stale when any friend data changes. */
+export function usePlanSettlement(input: SettlementPlanInput | null) {
+  return useQuery({
+    queryKey: ["friends", "plan", input?.friendId ?? 0, JSON.stringify(input)] as const,
+    queryFn: () => settlementsService.plan(input!),
+    enabled: input != null && input.items.length > 0,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+/** Old payments not tied to any bill yet; the friend cannot take new payments until these are linked. */
+export function useUnassignedPayments(id: Id | undefined) {
+  return useQuery({ queryKey: qk.unassignedPayments(id ?? 0), queryFn: () => friendsService.unassignedPayments(id!), enabled: id != null });
 }
 
 /** A server-filtered, server-sorted, server-paged page of transactions. */

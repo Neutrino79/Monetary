@@ -8,11 +8,12 @@ import { DatePicker } from "@/components/ui/DatePicker";
 import { TagPicker } from "@/components/ui/TagPicker";
 import { Avatar } from "@/components/ui/primitives";
 import { useAccounts, useIncomeSources, useFriends, useDashboard, useTags } from "@/hooks/queries";
-import { useCreateTag, useCreateTransaction, useUpdateTransaction } from "@/hooks/mutations";
+import { useCreateMatch, useCreateTag, useCreateTransaction, useUpdateTransaction } from "@/hooks/mutations";
 import { useToast } from "@/components/ui/Toast";
 import { formatCurrency } from "@/lib/utils/format";
 import { today } from "@/lib/utils/clock";
 import { useLookups } from "@/hooks/useLookups";
+import { ConnectOffer, connectedTotal } from "./ConnectOffer";
 import { ApiError } from "@/lib/api/errors";
 import { cn } from "@/lib/utils/cn";
 import { useFormErrors } from "@/lib/hooks/useFormErrors";
@@ -98,7 +99,15 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
     "*": [kind, description, date, amount, accountId, toAccountId, categoryId, payer, payerFriendId, checkedFriends, yourShare, friendShares],
   });
   const [saving, setSaving] = useState(false);
-  /** A guarded split edit the server refused (friends already settled against it); asks the user before forcing it. */
+  /** Optional connections for a new bill: friend id -> (open bill id -> amount to connect). */
+  const [connect, setConnect] = useState<Record<number, Record<number, string>>>({});
+  const createMatch = useCreateMatch();
+  // A different friend, payer or form means different bills to offer: start from nothing ticked.
+  useEffect(() => {
+    setConnect({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, payer, payerFriendId, checkedFriends.join(",")]);
+  /** A split edit the server refused because payments or matches rest on it; asks before deleting them. */
   const [forcePrompt, setForcePrompt] = useState<{ message: string; retry: () => void } | null>(null);
 
   const editingType = editingTxn?.type;
@@ -167,7 +176,27 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
     }
   }
 
-  async function handleSubmit(force = false) {
+  /** Connect a just-added bill to the bills the user ticked in the add-time section (best effort, one by one). */
+  async function connectNewBill(bill: Transaction) {
+    const entries = Object.entries(connect).flatMap(([fid, byBill]) => Object.entries(byBill).map(([billId, amount]) => ({ friendId: Number(fid), billId: Number(billId), amount: Number(amount) })));
+    let failed = 0;
+    for (const c of entries) {
+      if (!(c.amount > 0)) continue;
+      try {
+        await createMatch.mutateAsync({
+          friendId: c.friendId,
+          owedToMeId: bill.type === "fronted" ? c.billId : bill.id,
+          owedByMeId: bill.type === "fronted" ? bill.id : c.billId,
+          amount: c.amount,
+        });
+      } catch {
+        failed++;
+      }
+    }
+    if (entries.length > 0) toast.show(failed ? "Added, but some bills could not be connected. Use Connect on the friend's page." : "Connected.", { variant: failed ? "error" : "success" });
+  }
+
+  async function handleSubmit(removeLinked = false) {
     const newErrors: Record<string, string> = {};
     if (!description.trim()) newErrors.description = "Description is required.";
     if (!date) newErrors.date = "Pick a date.";
@@ -211,6 +240,16 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
       if (isEdit && editingType === "split") input = { ...input, splits: [] };
     }
 
+    if (!isEdit) {
+      // Connections chosen in the add-time card can't exceed the bill they are for.
+      const shares: [number, number][] = friendPaid && payerFriendId !== "" ? [[payerFriendId, amountNum]] : splitting ? checkedFriends.map((f) => [f, parseFloat(friendShares[f] ?? "") || 0] as [number, number]) : [];
+      for (const [fid, share] of shares) {
+        const chosen = connect[fid] ?? {};
+        if (Object.values(chosen).some((v) => !(Number(v) > 0))) newErrors.connect = "Each connected amount must be above 0.";
+        else if (connectedTotal(chosen) > share + 0.001) newErrors.connect = "The connected amounts are more than the bill they are for.";
+      }
+    }
+
     if (Object.keys(newErrors).length) {
       setErrors(newErrors);
       return;
@@ -221,15 +260,16 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
       let result: Transaction;
       if (isEdit && editingTxn) {
         const { type: _type, ...patch } = input; // type can't change
-        result = await updateTxn.mutateAsync({ id: editingTxn.id, patch: patch as TransactionPatch, opts: force ? { force: true } : undefined });
+        result = await updateTxn.mutateAsync({ id: editingTxn.id, patch: patch as TransactionPatch, opts: removeLinked ? { removeLinked: true } : undefined });
       } else {
         result = await createTxn.mutateAsync(input);
       }
       toast.show(isEdit ? "Transaction updated." : "Transaction added.", { variant: "success" });
       onOpenChange(false);
       onSaved?.(result);
+      if (!isEdit && (result.type === "split" || result.type === "fronted")) void connectNewBill(result);
     } catch (e) {
-      if (isEdit && ApiError.isApiError(e) && e.status === 409 && /settlement/i.test(e.message)) {
+      if (isEdit && ApiError.isApiError(e) && e.isBillDependency) {
         setForcePrompt({ message: e.message, retry: () => handleSubmit(true) });
       } else {
         applyServerError(e);
@@ -296,10 +336,12 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
   );
 
   return (
+    <>
     <Modal
       open={open}
       onOpenChange={onOpenChange}
       size="xl"
+      fullOnMobile
       title={modalTitle}
       subtitle={isEdit ? "Changes follow your current ledger mode." : "Record income, an expense, or a transfer. Say who paid and who shares it."}
       footer={
@@ -430,6 +472,27 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
                   </FormField>
                 )}
 
+                {!isEdit && friendPaid && payerFriendId !== "" && friends.some((f) => f.id === payerFriendId) && (
+                  <ConnectOffer
+                    friend={friends.find((f) => f.id === payerFriendId)!}
+                    wanted="they_owe_you"
+                    billAmount={amountNum}
+                    value={connect[payerFriendId] ?? {}}
+                    onChange={(next) => setConnect({ [payerFriendId]: next })}
+                  />
+                )}
+                {errors.connect && <p role="alert" className="col-span-full text-[12.5px] text-danger">{errors.connect}</p>}
+                {!isEdit && splitting && checkedFriends.filter((fid) => friends.some((f) => f.id === fid)).map((fid) => (
+                  <ConnectOffer
+                    key={fid}
+                    friend={friends.find((f) => f.id === fid)!}
+                    wanted="you_owe_them"
+                    billAmount={parseFloat(friendShares[fid] ?? "") || 0}
+                    value={connect[fid] ?? {}}
+                    onChange={(next) => setConnect((c) => ({ ...c, [fid]: next }))}
+                  />
+                ))}
+
                 {friendPaid ? (
                   <div className="col-span-full rounded-[10px] border border-dashed border-line-strong px-3 py-2.5 text-[12.5px] text-ink-soft">
                     <b className="text-ink">Pay from:</b> not needed. {friendName(payerFriendId)} paid, so none of your accounts change. Enter only your own share.
@@ -502,9 +565,9 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
       <ConfirmDialog
         open={!!forcePrompt}
         onOpenChange={(o) => !o && setForcePrompt(null)}
-        title="Friends have already settled against this split"
-        message={`${forcePrompt?.message ?? ""} Saving anyway keeps their settlements and recalculates what each friend owes.`}
-        confirmLabel="Save anyway"
+        title="Payments rest on this bill"
+        message={`${forcePrompt?.message ?? ""} Save anyway to delete those payments and matches together with this change?`}
+        confirmLabel="Delete them and save"
         variant="primary"
         onConfirm={() => {
           const retry = forcePrompt?.retry;
@@ -513,6 +576,7 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
         }}
       />
     </Modal>
+    </>
   );
 }
 
