@@ -82,7 +82,7 @@ export function FanChart({ o, scenario }: { o: Outlook; scenario: number[] | nul
               tabIndex={0}
               role="img"
               aria-label={`${monthLong(p)} ${p.year}: ${i < hist.length ? `net worth ${formatCurrency(hist[i]!.netWorth)}` : `expected ${formatCurrency(o.forecast[i - hist.length]!.expected)}`}`}
-              className="outline-none"
+             
               {...inspect.itemProps(i)}
             />
           );

@@ -22,7 +22,7 @@ function MonthHit({ x, w, h, label, inspect, i, open }: { x: number; w: number; 
       role="link"
       tabIndex={0}
       aria-label={label}
-      className="cursor-pointer outline-none"
+      className="cursor-pointer"
       {...inspect.itemProps(i)}
       onKeyDown={(e) => { if (e.key === "Enter") open(); }}
     />

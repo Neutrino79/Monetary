@@ -58,7 +58,7 @@ export function Waterfall({ from, to, steps, fromLabel, toLabel, selected, onSel
               tabIndex={b.id === undefined ? undefined : 0}
               aria-pressed={b.id === undefined ? undefined : b.id === selected}
               aria-label={b.id === undefined ? undefined : `${b.name}: ${signedMoney(b.change)}. Show details.`}
-              className={b.id === undefined ? undefined : "cursor-pointer outline-none"}
+              className={b.id === undefined ? undefined : "cursor-pointer"}
               onClick={() => b.id !== undefined && onSelect?.(b.id === selected ? null : b.id)}
               onKeyDown={(e) => { if (b.id !== undefined && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onSelect?.(b.id === selected ? null : b.id); } }}
             >
