@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { RotateCw, TriangleAlert, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import { Button } from "./Button";
 
 export function IconButton({ className, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
@@ -102,22 +103,93 @@ export function EmptyState({
   icon: Icon,
   title,
   description,
+  action,
+  compact = false,
 }: {
   icon: LucideIcon;
   title: string;
   description: string;
+  /** The next step, as a button: "Add a friend", "Clear filters". */
+  action?: { label: string; onClick: () => void; icon?: LucideIcon };
+  compact?: boolean;
 }) {
+  const ActionIcon = action?.icon;
   return (
-    <div className="flex flex-col items-center gap-3 text-center px-5 py-14 text-ink-soft">
+    <div className={cn("flex flex-col items-center gap-3 text-center px-5 text-ink-soft", compact ? "py-8" : "py-14")}>
       <span className="flex h-13 w-13 items-center justify-center rounded-full bg-paper-sunken text-ink-faint">
         <Icon size={24} />
       </span>
       <div className="text-[15px] font-semibold text-ink">{title}</div>
       <div className="max-w-80 text-[13px]">{description}</div>
+      {action && (
+        <Button variant="secondary" size="sm" className="mt-1" onClick={action.onClick}>
+          {ActionIcon && <ActionIcon size={14} aria-hidden="true" />}
+          {action.label}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The one "it did not load" block, used everywhere a query can fail. It says what failed, shows the server's own
+ * message when there is one, and offers Try again, so a failure is never a blank area or a bare red line.
+ */
+export function ErrorState({
+  title = "Couldn't load this",
+  error,
+  description,
+  onRetry,
+  compact = false,
+}: {
+  title?: string;
+  error?: unknown;
+  description?: string;
+  onRetry?: () => void;
+  compact?: boolean;
+}) {
+  const detail = description ?? (error instanceof Error && error.message ? error.message : "Check your connection and try again.");
+  return (
+    <div role="alert" className={cn("flex flex-col items-center gap-3 text-center px-5 text-ink-soft", compact ? "py-8" : "py-14")}>
+      <span className="flex h-13 w-13 items-center justify-center rounded-full bg-negative-soft text-negative">
+        <TriangleAlert size={22} aria-hidden="true" />
+      </span>
+      <div className="text-[15px] font-semibold text-ink">{title}</div>
+      <div className="max-w-80 text-[13px]">{detail}</div>
+      {onRetry && (
+        <Button variant="secondary" size="sm" className="mt-1" onClick={onRetry}>
+          <RotateCw size={14} aria-hidden="true" /> Try again
+        </Button>
+      )}
     </div>
   );
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("skeleton rounded-[10px]", className)} />;
+  return <div aria-hidden="true" className={cn("skeleton rounded-[10px]", className)} />;
+}
+
+/** A column of list-row placeholders. Announces "Loading" once for screen readers. */
+export function SkeletonRows({ count = 5, className, rowClassName = "h-11" }: { count?: number; className?: string; rowClassName?: string }) {
+  return (
+    <div role="status" aria-label="Loading" className={cn("flex flex-col gap-2", className)}>
+      {Array.from({ length: count }, (_, i) => (
+        <Skeleton key={i} className={rowClassName} />
+      ))}
+    </div>
+  );
+}
+
+/** A heading bar and a grid of card placeholders, for the Friends / Accounts style pages. */
+export function SkeletonCards({ count = 3, cardClassName = "h-36 rounded-2xl" }: { count?: number; cardClassName?: string }) {
+  return (
+    <div role="status" aria-label="Loading">
+      <Skeleton className="mb-6 h-7 w-40" />
+      <div className="grid grid-cols-3 gap-4 max-[1100px]:grid-cols-2 max-[640px]:grid-cols-1">
+        {Array.from({ length: count }, (_, i) => (
+          <Skeleton key={i} className={cardClassName} />
+        ))}
+      </div>
+    </div>
+  );
 }

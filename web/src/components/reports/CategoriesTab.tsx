@@ -5,7 +5,7 @@ import type { CategoryTrend, CategoriesReport, MonthSpan } from "@/types";
 import { useInspect } from "@/hooks/useInspect";
 import { categoryMonthLink, categorySpanLink } from "@/lib/utils/reportLinks";
 import { ChartTip } from "./ChartTip";
-import { Card, EmptyState, Skeleton } from "@/components/ui/primitives";
+import { Card, EmptyState, ErrorState, Skeleton } from "@/components/ui/primitives";
 import { useCategoriesReport } from "@/hooks/queries";
 import { useElementWidth } from "@/hooks/useElementWidth";
 import { linear } from "@/lib/utils/chartMath";
@@ -52,7 +52,7 @@ function GrowthBubbles({ cats, kind, span }: { cats: CategoryTrend[]; kind: Cate
           ]}
         />
       )}
-      <svg width={width} height={h} role="img" aria-label="Categories by share of spending and change against the earlier window">
+      <svg className="chart-tint" width={width} height={h} role="img" aria-label="Categories by share of spending and change against the earlier window">
         <rect x={x(splitX)} y={m.t} width={width - m.r - x(splitX)} height={y(0) - m.t} fill="var(--warn)" opacity={0.08} />
         <text x={width - m.r - 4} y={m.t + 12} textAnchor="end" fontSize={10.5} fontWeight={700} fill="var(--warn)">LOOK HERE FIRST</text>
         <line x1={m.l} x2={width - m.r} y1={y(0)} y2={y(0)} stroke="var(--line-strong)" />
@@ -71,7 +71,7 @@ function GrowthBubbles({ cats, kind, span }: { cats: CategoryTrend[]; kind: Cate
               role="link"
               tabIndex={0}
               aria-label={`${c.name}: ${c.sharePct.toFixed(0)}% of the total, ${signedPct(c.changePct)} against the window before. Open transactions.`}
-              className="cursor-pointer outline-none"
+              className="cursor-pointer"
               {...inspect.itemProps(c.categoryId)}
               onKeyDown={(e) => { if (e.key === "Enter") navigate(categorySpanLink(kind, c.categoryId, span)); }}
             >
@@ -185,7 +185,7 @@ export function CategoriesTab({ months }: { months: number }) {
           </button>
         ))}
       </div>
-      {q.isLoading ? <Skeleton className="h-96 w-full" /> : !r || r.categories.length === 0 ? (
+      {q.isLoading ? <Skeleton className="h-96 w-full" /> : q.isError ? <ErrorState title="Couldn't load the categories report" error={q.error} onRetry={() => void q.refetch()} /> : !r || r.categories.length === 0 ? (
         <EmptyState icon={BarChart3} title={`No ${kind} in this range`} description="Pick a longer range, or add some transactions." />
       ) : (
         <>

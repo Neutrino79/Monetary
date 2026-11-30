@@ -1,6 +1,6 @@
 import { ListToolbar } from "@/components/list/ListToolbar";
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search, Mail, Phone, HandCoins, Pencil, Trash2, ScrollText } from "lucide-react";
+import { Plus, Search, Users, Mail, Phone, HandCoins, Pencil, Trash2, ScrollText } from "lucide-react";
 import type { Friend } from "@/types";
 import { useFriendBalances, useFriends } from "@/hooks/queries";
 import { useCreateFriend, useUpdateFriend, useDeleteFriend } from "@/hooks/mutations";
@@ -8,7 +8,7 @@ import { ApiError } from "@/lib/api/errors";
 import { SettleForm } from "@/components/domain/SettleForm";
 import { FriendStatement } from "@/components/domain/FriendStatement";
 import { useToast } from "@/components/ui/Toast";
-import { Card, Avatar, EmptyState, Skeleton } from "@/components/ui/primitives";
+import { Card, Avatar, EmptyState, ErrorState, SkeletonCards } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
 import { Modal, ConfirmDialog } from "@/components/ui/Dialog";
 import { Input, FormField } from "@/components/ui/form";
@@ -16,7 +16,7 @@ import { formatCurrency } from "@/lib/utils/format";
 import { useFormErrors } from "@/lib/hooks/useFormErrors";
 
 export function FriendsPage() {
-  const { data: friends = [], isLoading } = useFriends();
+  const { data: friends = [], isLoading, isError, error, refetch } = useFriends();
   const { data: balances = [] } = useFriendBalances();
   const balanceOf = (id: number) => balances.find((b) => b.friendId === id)?.balance ?? 0;
   const frontedUnpaidOf = (id: number) => balances.find((b) => b.friendId === id)?.frontedUnpaid ?? 0;
@@ -45,18 +45,8 @@ export function FriendsPage() {
     }
   }
 
-  if (isLoading) {
-    return (
-      <div>
-        <Skeleton className="mb-6 h-7 w-40" />
-        <div className="grid grid-cols-3 gap-4 max-[900px]:grid-cols-1">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-40 rounded-2xl" />
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (isLoading) return <SkeletonCards cardClassName="h-40 rounded-2xl" />;
+  if (isError) return <Card><ErrorState title="Couldn't load your friends" error={error} onRetry={() => void refetch()} /></Card>;
 
   return (
     <div>
@@ -74,7 +64,11 @@ export function FriendsPage() {
 
       {filtered.length === 0 ? (
         <Card>
-          <EmptyState icon={Search} title="No friends found" description="Try a different search, or add your first friend." />
+          {search.trim() ? (
+            <EmptyState icon={Search} title="No friends found" description="Nothing matches that search." action={{ label: "Clear search", onClick: () => setSearch("") }} />
+          ) : (
+            <EmptyState icon={Users} title="No friends yet" description="Add the people you split bills with to keep a running balance." action={{ label: "Add a friend", icon: Plus, onClick: () => setAddOpen(true) }} />
+          )}
         </Card>
       ) : (
         <div className="grid grid-cols-3 gap-4 max-[1100px]:grid-cols-2 max-[640px]:grid-cols-1">

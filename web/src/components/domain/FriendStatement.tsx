@@ -1,14 +1,15 @@
 import { Fragment, useState } from "react";
-import { HandCoins } from "lucide-react";
+import { HandCoins, Plus } from "lucide-react";
 import type { Friend } from "@/types";
 import { useFriendBalances, useFriendBills, useFriendStatement, useTransaction, useUnassignedPayments } from "@/hooks/queries";
 import { Drawer } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
-import { Avatar, EmptyState, Skeleton } from "@/components/ui/primitives";
+import { Avatar, EmptyState, ErrorState, SkeletonRows } from "@/components/ui/primitives";
 import { SettleForm } from "@/components/domain/SettleForm";
 import { LinkPaymentsDialog } from "@/components/domain/LinkPaymentsDialog";
 import { ConnectBills } from "@/components/domain/ConnectBills";
 import { TxnDetailDrawer } from "@/components/domain/TxnDetailDrawer";
+import { TransactionForm } from "@/components/domain/TransactionForm";
 import { formatCurrency, formatDate } from "@/lib/utils/format";
 import { balanceSentence, describeStatementRow, groupByMonth, statementTotals } from "@/lib/utils/statement";
 
@@ -23,6 +24,7 @@ export function FriendStatement({ friend, open, onOpenChange }: { friend: Friend
   const [settleOpen, setSettleOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [matchOpen, setMatchOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const unassigned = useUnassignedPayments(open ? friend?.id : undefined);
   const openBills = useFriendBills(open ? friend?.id : undefined, true);
   const hasBills = (openBills.data?.length ?? 0) > 0;
@@ -107,11 +109,11 @@ export function FriendStatement({ friend, open, onOpenChange }: { friend: Friend
           </Button>
         </div>
         {statement.isLoading ? (
-          <Skeleton className="h-40 w-full rounded-xl" />
+          <SkeletonRows count={5} />
         ) : statement.isError ? (
-          <p className="text-[13px] text-danger">Couldn't load the statement.</p>
+          <ErrorState compact title="Couldn't load the statement" error={statement.error} onRetry={() => void statement.refetch()} />
         ) : rows.length === 0 ? (
-          <EmptyState icon={HandCoins} title="Nothing shared yet" description={`Split a bill or settle up and it will show here.`} />
+          <EmptyState icon={HandCoins} title="Nothing shared yet" description="Split a bill or settle up and it will show here." action={{ label: "Add a split", icon: Plus, onClick: () => setAddOpen(true) }} />
         ) : (
           <ul aria-label={`Statement with ${friend.name}`}>
             {months.map((m) => (
@@ -148,6 +150,7 @@ export function FriendStatement({ friend, open, onOpenChange }: { friend: Friend
       <SettleForm friend={friend} open={settleOpen} onOpenChange={setSettleOpen} />
       <LinkPaymentsDialog friend={friend} open={linkOpen} onOpenChange={setLinkOpen} />
       <ConnectBills friend={friend} open={matchOpen} onOpenChange={setMatchOpen} />
+      <TransactionForm open={addOpen} onOpenChange={setAddOpen} initialType="split" />
       <TxnDetailDrawer txn={selected.data ?? null} open={openId != null && !!selected.data} onOpenChange={(o) => !o && setOpenId(undefined)} parent={{ label: `statement with ${friend.name}`, onCloseAll: () => onOpenChange(false) }} />
     </>
   );
