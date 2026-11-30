@@ -48,6 +48,7 @@ beforeEach(() => {
   listed = []
   localStorage.setItem('emx_token', 'ets_test')
   queryClient.clear()
+  queryClient.setDefaultOptions({ queries: { retry: false } }) // keep the post-save refresh fast
   useAuthStore.setState({ user: owner, isAuthenticated: true, isHydrating: false, hydrateError: null, sessionExpired: false })
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input))
@@ -93,6 +94,32 @@ describe('editing an expense into a split', () => {
     await waitFor(() => expect(patched).toHaveLength(1))
     expect(patched[0].path).toBe('/transactions/5')
     expect(patched[0].body).toMatchObject({ amount: '100.00', yourShare: '50.00', splits: [{ friendId: 11, share: '50.00' }] })
+  })
+
+  it('offers Undo after editing a plain expense, and Undo puts the old values back', async () => {
+    const user = userEvent.setup()
+    wrap(<TransactionForm open onOpenChange={() => {}} editingTxn={base} />)
+    const description = await screen.findByLabelText('Description')
+    await user.clear(description)
+    await user.type(description, 'Dinner out')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(patched).toHaveLength(1))
+    expect(patched[0].body).toMatchObject({ description: 'Dinner out' })
+    await user.click(await screen.findByText('Undo', {}, { timeout: 5000 }))
+    await waitFor(() => expect(patched).toHaveLength(2))
+    expect(patched[1].path).toBe('/transactions/5')
+    expect(patched[1].body).toMatchObject({ description: 'Dinner', amount: '100.00', accountId: 1, categoryId: 7, date: '2026-10-10' })
+    expect(await screen.findByText('Undone.', {}, { timeout: 5000 })).toBeInTheDocument()
+  })
+
+  it('offers no Undo when the edit turns the expense into a split', async () => {
+    const user = userEvent.setup()
+    wrap(<TransactionForm open onOpenChange={() => {}} editingTxn={base} />)
+    await user.click(await screen.findByRole('button', { name: /^Rahul/ }))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(patched).toHaveLength(1))
+    expect(await screen.findByText('Transaction updated.', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByText('Undo')).toBeNull()
   })
 
   it('does not offer income to be split', async () => {

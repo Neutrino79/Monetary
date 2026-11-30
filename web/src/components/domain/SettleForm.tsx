@@ -5,6 +5,8 @@ import type { SettlementPlanInput } from "@/types/api";
 import { cn } from "@/lib/utils/cn";
 import { useAccounts, useFriendBills, usePlanSettlement, useUnassignedPayments } from "@/hooks/queries";
 import { useSettleFriend } from "@/hooks/mutations";
+import { useUndo } from "@/hooks/useUndo";
+import { transactionsService } from "@/lib/api/services/transactionsService";
 import { ApiError } from "@/lib/api/errors";
 import { useToast } from "@/components/ui/Toast";
 import { Button } from "@/components/ui/Button";
@@ -39,6 +41,7 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
   const { data: allBills = [], isLoading } = useFriendBills(open ? friend?.id : undefined, true);
   const { data: unassigned = [] } = useUnassignedPayments(open ? friend?.id : undefined);
   const settle = useSettleFriend();
+  const offerUndo = useUndo();
   const toast = useToast();
   const [picked, setPicked] = useState<Record<number, string>>({});
   /** Pairs the user chose by hand; null means "oldest first" as the server works it out. */
@@ -151,10 +154,15 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
     if (!plan || reason) return;
     setSaving(true);
     try {
-      await settle.mutateAsync({
+      const created = await settle.mutateAsync({
         friendId: friend!.id, accountId: accountId === "" ? usable[0]?.id ?? 0 : accountId, allocations: plan.allocations, matches: plan.pairs, note: note.trim() || null, date,
       });
-      toast.show(plan.amount > 0 ? "Payment recorded." : "Bills connected.", { variant: "success" });
+      // Only a plain payment can be taken back this way; pairs set against each other are connections, not payments.
+      if (plan.amount > 0 && plan.pairs.length === 0 && created.length > 0) {
+        offerUndo("Payment recorded.", async () => {
+          for (const t of created) await transactionsService.remove(t.id);
+        });
+      } else toast.show(plan.amount > 0 ? "Payment recorded." : "Bills connected.", { variant: "success" });
       onOpenChange(false);
     } catch (e) {
       const message = e instanceof Error ? e.message : "Something went wrong.";

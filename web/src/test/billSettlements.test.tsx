@@ -133,6 +133,29 @@ describe('settle form', () => {
     })
   })
 
+  it('offers Undo after a plain payment and Undo deletes the payments it made', async () => {
+    const user = userEvent.setup()
+    wrap(<SettleForm friend={rahul} open onOpenChange={() => {}} />)
+    const dialog = await choose(user, ['Dinner', 'Movie'])
+    const record = within(dialog).getByRole('button', { name: /Record/ })
+    await waitFor(() => expect(record).toBeEnabled())
+    await user.click(record)
+    await user.click(await screen.findByText('Undo', {}, { timeout: 5000 }))
+    await waitFor(() => expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.path)).toEqual(['/transactions/5']))
+    expect(await screen.findByText('Undone.', {}, { timeout: 5000 })).toBeInTheDocument()
+  })
+
+  it('offers no Undo when pairs were connected with the payment', async () => {
+    const user = userEvent.setup()
+    wrap(<SettleForm friend={rahul} open onOpenChange={() => {}} />)
+    const dialog = await choose(user, ['Dinner', 'Movie', 'Taxi'])
+    const record = within(dialog).getByRole('button', { name: /Record/ })
+    await waitFor(() => expect(record).toBeEnabled())
+    await user.click(record)
+    expect(await screen.findByText('Payment recorded.', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByText('Undo')).toBeNull()
+  })
+
   it('shows where each bill was paid from: the account for a split, the friend for their expense', async () => {
     const user = userEvent.setup()
     wrap(<SettleForm friend={rahul} open onOpenChange={() => {}} />)

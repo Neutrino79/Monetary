@@ -10,10 +10,11 @@ interface ToastItem {
   message: string;
   variant: Variant;
   action?: { label: string; onClick: () => void };
+  duration: number;
 }
 
 interface ToastContextValue {
-  show: (message: string, opts?: { variant?: Variant; action?: ToastItem["action"] }) => void;
+  show: (message: string, opts?: { variant?: Variant; action?: ToastItem["action"]; duration?: number }) => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -52,9 +53,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const show = useCallback<ToastContextValue["show"]>((message, opts) => {
     const id = ++idCounter;
-    const item: ToastItem = { id, message, variant: opts?.variant ?? "default", action: opts?.action };
+    // A toast with an action (Undo) stays longer: there has to be time to read it and decide.
+    const duration = opts?.duration ?? (opts?.action ? 7000 : 4200);
+    const item: ToastItem = { id, message, variant: opts?.variant ?? "default", action: opts?.action, duration };
     setItems((prev) => [...prev, item]);
-    const timer = setTimeout(() => remove(id), 4200);
+    const timer = setTimeout(() => remove(id), duration);
     timers.current.set(id, timer);
   }, [remove]);
 
@@ -71,7 +74,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               "data-[state=closed]:animate-out data-[state=closed]:fade-out",
               "data-[swipe=end]:animate-out data-[swipe=end]:slide-out-to-right",
             )}
-            duration={4200}
+            duration={item.duration}
             onOpenChange={(open) => !open && remove(item.id)}
           >
             <span className={cn("mt-0.5", VARIANT_ICON_CLASS[item.variant])}>{VARIANT_ICON[item.variant]}</span>
