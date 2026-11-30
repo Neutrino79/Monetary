@@ -1,13 +1,13 @@
 import { ListToolbar } from "@/components/list/ListToolbar";
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search, Pencil, Archive, ArchiveRestore } from "lucide-react";
+import { Plus, Search, Wallet, Pencil, Archive, ArchiveRestore } from "lucide-react";
 import type { Account, AccountSubtype, AccountType } from "@/types";
 import { useAccounts } from "@/hooks/queries";
 import { useCreateAccount, useUpdateAccount, useArchiveAccount, useRestoreAccount } from "@/hooks/mutations";
 import { useAuthStore } from "@/store/authStore";
 import { ApiError } from "@/lib/api/errors";
 import { useToast } from "@/components/ui/Toast";
-import { Card, EmptyState, Skeleton } from "@/components/ui/primitives";
+import { Card, EmptyState, ErrorState, SkeletonCards } from "@/components/ui/primitives";
 import { AccountChip } from "@/components/domain/chips";
 import { Button } from "@/components/ui/Button";
 import { Modal, ConfirmDialog } from "@/components/ui/Dialog";
@@ -29,7 +29,7 @@ const SUBTYPE_OPTIONS: { value: AccountSubtype; label: string }[] = [
 ];
 
 export function AccountsPage() {
-  const { data: accounts = [], isLoading } = useAccounts();
+  const { data: accounts = [], isLoading, isError, error, refetch } = useAccounts();
   const [search, setSearch] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
@@ -66,18 +66,8 @@ export function AccountsPage() {
     }
   }
 
-  if (isLoading) {
-    return (
-      <div>
-        <Skeleton className="mb-6 h-7 w-40" />
-        <div className="grid grid-cols-3 gap-4 max-[900px]:grid-cols-1">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-32 rounded-2xl" />
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (isLoading) return <SkeletonCards />;
+  if (isError) return <Card><ErrorState title="Couldn't load your accounts" error={error} onRetry={() => void refetch()} /></Card>;
 
   return (
     <div>
@@ -95,7 +85,11 @@ export function AccountsPage() {
 
       {active.length === 0 && archived.length === 0 ? (
         <Card>
-          <EmptyState icon={Search} title="No accounts found" description="Try a different search, or add your first account." />
+          {search.trim() ? (
+            <EmptyState icon={Search} title="No accounts found" description="Nothing matches that search." action={{ label: "Clear search", onClick: () => setSearch("") }} />
+          ) : (
+            <EmptyState icon={Wallet} title="No accounts yet" description="Add a bank account, card or wallet to start recording money in and out." action={{ label: "Add an account", icon: Plus, onClick: () => setAddOpen(true) }} />
+          )}
         </Card>
       ) : (
         <>

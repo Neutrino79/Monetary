@@ -45,7 +45,7 @@ export function SpendDonut({ rows, total, month }: { rows: DonutRow[]; total: nu
   return (
     <div ref={setRoot}>
       <div className="relative mx-auto" style={{ width: SIZE, height: SIZE }}>
-        <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`Spending by category: ${rows.map((r) => `${r.name} ${formatCurrency(r.value)}`).join(", ")}`}>
+        <svg className="chart-tint" width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`Spending by category: ${rows.map((r) => `${r.name} ${formatCurrency(r.value)}`).join(", ")}`}>
           <circle cx={C} cy={C} r={R} fill="none" stroke="var(--paper-sunken)" strokeWidth={THICK} />
           {arcs.map(({ r, start, end }) => {
             const dim = hovered && hovered.name !== r.name;

@@ -11,7 +11,7 @@ import { currentMonthRange, monthLabel, rangeToFilters, type DateRange } from "@
 import { TXN_TYPE_META } from "@/lib/utils/entityVisuals";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/form";
-import { EmptyState, Skeleton } from "@/components/ui/primitives";
+import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/primitives";
 import { ControlStrip, FilterField, StripDate, StripFilters, StripGroup, StripSearch, type GroupOption } from "@/components/list/ControlStrip";
 import { TxnBadge, TxnAmount } from "./chips";
 import { cn } from "@/lib/utils/cn";
@@ -341,16 +341,25 @@ function TransactionTableInner({
 
       <div className="overflow-hidden rounded-2xl border border-line bg-paper-raised">
         {query.isLoading ? (
-          <div className="flex flex-col gap-2 p-5">
-            {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-11 rounded-[10px]" />)}
-          </div>
+          <SkeletonRows count={5} className="p-5" />
         ) : query.isError ? (
           <div className="p-5">
-            <EmptyState icon={Search} title="Couldn't load transactions" description={query.error instanceof Error ? query.error.message : "Please try again."} />
+            <ErrorState title="Couldn't load transactions" error={query.error} onRetry={() => void query.refetch()} />
           </div>
         ) : pageRows.length === 0 ? (
           <div className="p-5">
-            <EmptyState icon={Search} title={emptyTitle} description={emptyDescription} />
+            <EmptyState
+              icon={Search}
+              title={emptyTitle}
+              description={emptyDescription}
+              action={
+                filterCount > 0
+                  ? { label: "Clear filters", onClick: resetFilters }
+                  : filters.search
+                    ? { label: "Clear search", onClick: () => setFilters((f) => ({ ...f, search: "" })) }
+                    : { label: "Add a transaction", icon: Plus, onClick: () => setAddOpen(true) }
+              }
+            />
           </div>
         ) : (
           <>

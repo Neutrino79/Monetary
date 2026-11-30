@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Monitor } from "lucide-react";
-import { Badge, Card } from "@/components/ui/primitives";
+import { Badge, Card, ErrorState, SkeletonRows } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
 import { ago, formatWhen } from "@/components/admin/adminUi";
 import { describeDevice } from "@/lib/utils/userAgent";
@@ -39,9 +39,9 @@ export function DeviceListCard({
       </div>
       <p className="mb-4 text-[12.8px] text-ink-faint">{description}</p>
       {loading ? (
-        <p className="text-[13px] text-ink-faint">Loading…</p>
+        <SkeletonRows count={2} rowClassName="h-14" />
       ) : error ? (
-        <p role="alert" className="text-[13px] text-danger">Couldn&apos;t load the devices.</p>
+        <ErrorState compact title="Couldn&apos;t load the devices" />
       ) : list.length === 0 ? (
         <p className="text-[13px] text-ink-faint">{emptyText}</p>
       ) : (

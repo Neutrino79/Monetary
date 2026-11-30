@@ -6,7 +6,7 @@ import { useArchiveCategory, useUpdateCategory } from "@/hooks/mutations";
 import { useToast } from "@/components/ui/Toast";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
-import { Card, EmptyState, Skeleton } from "@/components/ui/primitives";
+import { Card, EmptyState, ErrorState, Skeleton } from "@/components/ui/primitives";
 import { CategoryForm } from "@/components/domain/CategoryForm";
 import { planSummary, startingLimit, type PlanItem } from "@/lib/utils/budgetPlan";
 import { formatCurrency } from "@/lib/utils/format";
@@ -16,7 +16,7 @@ import { TotalBudgetBar } from "./TotalBudgetBar";
 
 /** Budgets are set on top-level categories; this is the whole plan, with each category one tap away. */
 export function CategoriesPanel() {
-  const { data: categories = [], isLoading } = useCategories();
+  const { data: categories = [], isLoading, isError, error, refetch } = useCategories();
   const spending = useSpending();
   const report = useCategoriesReport(6, "spending");
   const history = useBudgetHistory(6);
@@ -85,7 +85,8 @@ export function CategoriesPanel() {
     }
   }
 
-  if (isLoading) return <div className="space-y-4"><Skeleton className="h-40 w-full" /><Skeleton className="h-96 w-full" /></div>;
+  if (isLoading) return <div role="status" aria-label="Loading" className="space-y-4"><Skeleton className="h-40 w-full" /><Skeleton className="h-96 w-full" /></div>;
+  if (isError) return <Card><ErrorState title="Couldn't load your categories" error={error} onRetry={() => void refetch()} /></Card>;
 
   const segments = ordered
     .map((c) => ({ id: c.id, name: c.name, color: c.color, limit: limitOf(c), spent: spentBy.get(c.id)?.total ?? 0 }))

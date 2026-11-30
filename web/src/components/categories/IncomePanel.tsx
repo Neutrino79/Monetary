@@ -6,13 +6,13 @@ import { useArchiveCategory } from "@/hooks/mutations";
 import { useToast } from "@/components/ui/Toast";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
-import { Card, Skeleton } from "@/components/ui/primitives";
+import { Card, ErrorState, Skeleton } from "@/components/ui/primitives";
 import { IncomeSourceChip } from "@/components/domain/chips";
 import { CategoryForm } from "@/components/domain/CategoryForm";
 
 /** Where money comes from: the sources you can file income under. */
 export function IncomePanel() {
-  const { data: sources = [], isLoading } = useIncomeSources();
+  const { data: sources = [], isLoading, isError, error, refetch } = useIncomeSources();
   const { data: categories = [] } = useCategories();
   const archive = useArchiveCategory();
   const toast = useToast();
@@ -29,7 +29,8 @@ export function IncomePanel() {
     }
   }
 
-  if (isLoading) return <Skeleton className="h-40 w-full" />;
+  if (isLoading) return <div role="status" aria-label="Loading"><Skeleton className="h-40 w-full" /></div>;
+  if (isError) return <Card><ErrorState title="Couldn't load your income sources" error={error} onRetry={() => void refetch()} /></Card>;
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

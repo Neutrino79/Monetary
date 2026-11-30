@@ -8,6 +8,9 @@ import { AccountChip, CategoryChip, IncomeSourceChip, TxnBadge, TxnAmount, TxnIc
 import { useAccounts, useCategories, useFriendBalances, useFriends, useIncomeSources, useTransaction, useTransactions } from "@/hooks/queries";
 import { ApiError } from "@/lib/api/errors";
 import { useDeleteTransaction, useEditPaymentNote } from "@/hooks/mutations";
+import { useUndo } from "@/hooks/useUndo";
+import { transactionsService } from "@/lib/api/services/transactionsService";
+import { inputFromTransaction, isUndoable } from "@/lib/utils/undo";
 import { useFriendBills, useUnassignedPayments } from "@/hooks/queries";
 import { useAuthStore } from "@/store/authStore";
 import { useToast } from "@/components/ui/Toast";
@@ -101,6 +104,7 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
   const editNote = useEditPaymentNote();
   const ledgerMode = useAuthStore((s) => s.user?.ledgerMode ?? "DIRECT");
   const deleteTxn = useDeleteTransaction();
+  const offerUndo = useUndo();
   const toast = useToast();
 
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -157,7 +161,8 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
     if (!txn) return;
     try {
       await deleteTxn.mutateAsync({ id: txn.id, opts: removeLinked ? { removeLinked: true } : undefined });
-      toast.show("Transaction deleted.", { variant: "success" });
+      if (isUndoable(txn) && !thenReenter) offerUndo("Transaction deleted.", () => transactionsService.create(inputFromTransaction(txn)));
+      else toast.show("Transaction deleted.", { variant: "success" });
       if (thenReenter) {
         setReenter(true);
         return;

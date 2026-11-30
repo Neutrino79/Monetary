@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, ChevronRight, AlertTriangle, Info } from "lucide-react";
-import { Card, Skeleton } from "@/components/ui/primitives";
+import { Card, ErrorState, Skeleton } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
 import { MonthStepper } from "@/components/ui/MonthStepper";
 import { TxnIconChip, TxnAmount } from "@/components/domain/chips";
@@ -20,7 +20,6 @@ import { formatCurrency, formatDate } from "@/lib/utils/format";
 import { toMonthKey } from "@/lib/utils/clock";
 import { shiftMonth } from "@/lib/utils/dateRange";
 import { buildAttention } from "@/lib/utils/attention";
-import { appConfig } from "@/config/app";
 import { cn } from "@/lib/utils/cn";
 import type { Transaction } from "@/types";
 
@@ -45,7 +44,7 @@ export function DashboardPage() {
   const [now] = useState(() => new Date());
 
   if (dashboard.isLoading || !dashboard.data) {
-    return dashboard.isError ? <DashboardError message={dashboard.error instanceof Error ? dashboard.error.message : "Couldn't load the dashboard."} onRetry={() => dashboard.refetch()} /> : <DashboardSkeleton />;
+    return dashboard.isError ? <Card className="mx-auto mt-10 max-w-md"><ErrorState title="Couldn't load your dashboard" error={dashboard.error} onRetry={() => void dashboard.refetch()} /></Card> : <DashboardSkeleton />;
   }
 
   // Every figure below is computed by the backend; this page only lays them out.
@@ -119,7 +118,7 @@ export function DashboardPage() {
               {noSpend || !paceData ? (
                 <div>
                   <h2 className="text-[14.5px] font-semibold">Spending pace</h2>
-                  <p className="mt-1 text-[13px] text-ink-soft">{pace.isLoading ? "Loading\u2026" : `Nothing spent in ${monthLabel} yet.`}</p>
+                  {pace.isLoading ? <Skeleton className="mt-2 h-4 w-48" /> : <p className="mt-1 text-[13px] text-ink-soft">{`Nothing spent in ${monthLabel} yet.`}</p>}
                   {paceData && paceData.budgetTotal == null && <SetBudgetHint />}
                 </div>
               ) : (
@@ -252,15 +251,5 @@ function DashboardSkeleton() {
       </div>
       <Skeleton className="h-65 rounded-2xl" />
     </div>
-  );
-}
-
-function DashboardError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <Card className="mx-auto mt-10 max-w-md text-center">
-      <div className="mb-1 text-[15px] font-semibold">Couldn't load your dashboard</div>
-      <p className="mb-4 text-[13px] text-ink-faint">{message || `Please try again, or contact ${appConfig.supportEmail}.`}</p>
-      <Button onClick={onRetry}>Try again</Button>
-    </Card>
   );
 }

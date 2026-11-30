@@ -13,7 +13,7 @@ import { RangeCalendar } from "@/components/ui/RangeCalendar";
  */
 
 const segment =
-  "flex items-center gap-2 px-3.5 text-[13.5px] font-medium text-ink transition-colors hover:bg-paper-sunken focus-visible:bg-paper-sunken focus-visible:outline-none";
+  "flex items-center gap-2 px-3.5 text-[13.5px] font-medium text-ink transition-colors hover:bg-paper-sunken focus-visible:bg-paper-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring";
 
 export function ControlStrip({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -199,7 +199,7 @@ export function StripGroup({ value, options, onChange }: { value: string; option
         <button type="button" aria-label={`Group by: ${current?.label ?? "None"}`} className={segment}>
           <Layers size={16} aria-hidden className="text-ink-soft" />
           <span className="hidden text-ink-soft sm:inline">Group</span>
-          <span className="font-semibold">{current?.label}</span>
+          <span className={cn("font-semibold", value === "none" && "max-sm:hidden")}>{current?.label}</span>
         </button>
       </Popover.Trigger>
       <Popover.Portal>

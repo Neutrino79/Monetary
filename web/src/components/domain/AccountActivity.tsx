@@ -1,10 +1,11 @@
 import { Fragment, useState } from "react";
-import { Scale } from "lucide-react";
+import { Plus, Scale } from "lucide-react";
 import type { Account } from "@/types";
 import { useAccountStatement, useTransaction } from "@/hooks/queries";
 import { Drawer } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
-import { EmptyState, Skeleton } from "@/components/ui/primitives";
+import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/primitives";
+import { TransactionForm } from "@/components/domain/TransactionForm";
 import { TxnDetailDrawer } from "@/components/domain/TxnDetailDrawer";
 import { ReconcileForm } from "@/components/domain/ReconcileForm";
 import { Sparkline } from "@/components/domain/Sparkline";
@@ -18,6 +19,7 @@ export function AccountActivity({ account, open, onOpenChange }: { account: Acco
   const statement = useAccountStatement(open ? account?.id : undefined);
   const [openId, setOpenId] = useState<number | undefined>();
   const [reconcileOpen, setReconcileOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [show, setShow] = useState<Show>("all");
   const selected = useTransaction(openId);
 
@@ -62,11 +64,11 @@ export function AccountActivity({ account, open, onOpenChange }: { account: Acco
         }
       >
         {statement.isLoading ? (
-          <Skeleton className="h-40 w-full rounded-xl" />
+          <SkeletonRows count={5} />
         ) : statement.isError ? (
-          <p className="text-[13px] text-danger">Couldn't load the activity.</p>
+          <ErrorState compact title="Couldn't load the activity" error={statement.error} onRetry={() => void statement.refetch()} />
         ) : all.length === 0 ? (
-          <EmptyState icon={Scale} title="No activity yet" description="Transactions on this account will show here." />
+          <EmptyState icon={Scale} title="No activity yet" description="Transactions on this account will show here." action={{ label: "Add a transaction", icon: Plus, onClick: () => setAddOpen(true) }} />
         ) : (
           <>
             <div role="group" aria-label="Show" className="mb-2 flex gap-2">
@@ -116,6 +118,7 @@ export function AccountActivity({ account, open, onOpenChange }: { account: Acco
         )}
       </Drawer>
       <ReconcileForm account={account} open={reconcileOpen} onOpenChange={setReconcileOpen} />
+      <TransactionForm open={addOpen} onOpenChange={setAddOpen} initialType="expense" />
       <TxnDetailDrawer txn={selected.data ?? null} open={openId != null && !!selected.data} onOpenChange={(o) => !o && setOpenId(undefined)} parent={{ label: `${account.name} activity`, onCloseAll: () => onOpenChange(false) }} />
     </>
   );

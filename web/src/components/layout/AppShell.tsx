@@ -8,7 +8,9 @@ import { CommandPalette } from "./CommandPalette";
 import { TransactionForm } from "@/components/domain/TransactionForm";
 import { useUiStore } from "@/store/uiStore";
 import { useBranding } from "@/hooks/queries";
+import { useScrollingDown } from "@/hooks/useScrollingDown";
 import { isAdminPath } from "@/config/nav";
+import { cn } from "@/lib/utils/cn";
 
 export function AppShell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -17,6 +19,7 @@ export function AppShell() {
   const theme = useUiStore((s) => s.theme);
   const demo = useBranding().demo;
   const admin = isAdminPath(useLocation().pathname);
+  const scrollingDown = useScrollingDown();
 
   return (
     <div data-theme={theme} className="min-h-screen bg-paper text-ink">
@@ -44,7 +47,10 @@ export function AppShell() {
         <button
           onClick={() => setQuickAddOpen(true)}
           aria-label="Add transaction"
-          className="fixed bottom-20 right-5 z-30 hidden h-14 w-14 items-center justify-center rounded-full bg-ink text-paper shadow-2xl max-[980px]:flex"
+          className={cn(
+            "fixed bottom-20 right-5 z-30 hidden h-14 w-14 items-center justify-center rounded-full bg-ink text-paper shadow-2xl transition-[transform,opacity] duration-200 max-[980px]:flex",
+            scrollingDown && "pointer-events-none translate-y-24 opacity-0 focus-visible:pointer-events-auto focus-visible:translate-y-0 focus-visible:opacity-100",
+          )}
         >
           <Plus size={22} />
         </button>

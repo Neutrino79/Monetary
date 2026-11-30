@@ -9,6 +9,9 @@ import { TagPicker } from "@/components/ui/TagPicker";
 import { Avatar } from "@/components/ui/primitives";
 import { useAccounts, useIncomeSources, useFriends, useDashboard, useTags } from "@/hooks/queries";
 import { useCreateMatch, useCreateTag, useCreateTransaction, useUpdateTransaction } from "@/hooks/mutations";
+import { useUndo } from "@/hooks/useUndo";
+import { transactionsService } from "@/lib/api/services/transactionsService";
+import { isUndoable, patchFromTransaction } from "@/lib/utils/undo";
 import { useToast } from "@/components/ui/Toast";
 import { formatCurrency } from "@/lib/utils/format";
 import { today } from "@/lib/utils/clock";
@@ -64,6 +67,7 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
   const { data: dashboard } = useDashboard();
   const createTxn = useCreateTransaction();
   const updateTxn = useUpdateTransaction();
+  const offerUndo = useUndo();
   const toast = useToast();
   const lookups = useLookups();
   const { rootCategories, childrenOf } = lookups;
@@ -264,7 +268,11 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
       } else {
         result = await createTxn.mutateAsync(input);
       }
-      toast.show(isEdit ? "Transaction updated." : "Transaction added.", { variant: "success" });
+      // Turning an expense into a split adds friends and bills that a plain patch could not take back, so no Undo then.
+      if (isEdit && editingTxn && isUndoable(editingTxn) && input.type === editingTxn.type) {
+        const before = editingTxn;
+        offerUndo("Transaction updated.", () => transactionsService.update(result.id, patchFromTransaction(before)));
+      } else toast.show(isEdit ? "Transaction updated." : "Transaction added.", { variant: "success" });
       onOpenChange(false);
       onSaved?.(result);
       if (!isEdit && (result.type === "split" || result.type === "fronted")) void connectNewBill(result);
@@ -536,7 +544,7 @@ export function TransactionForm({ open, onOpenChange, initialType = "expense", e
               />
             )}
 
-            <FormField label="Tags (optional)" hint="Pick from your tags (manage them under Categories \u2192 Tags), then filter or group by tag later." full>
+            <FormField label="Tags (optional)" hint="Pick from your tags (manage them under Categories → Tags), then filter or group by tag later." full>
               <TagPicker
                 value={tags}
                 onChange={setTags}
