@@ -26,6 +26,8 @@ interface RequestOptions {
   fallbackName?: string;
   /** Don't treat a 401 as "session expired" (e.g. wrong password on the login form). */
   skipUnauthorizedHandler?: boolean;
+  /** Let the request finish after the page is hidden or closed (a small save sent as the tab goes away). */
+  keepalive?: boolean;
 }
 
 let onUnauthorized: (() => void) | null = null;
@@ -67,6 +69,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       headers,
       body,
       signal: options.signal ?? controller.signal,
+      keepalive: options.keepalive,
     });
 
     // Any answer proves the server is reachable, except a gateway saying the app behind it is down.
@@ -124,7 +127,8 @@ export const http = {
     request<T>(path, { method: "POST", form, ...opts }),
   /** A file download (the signed-in user's own data). */
   download: (path: string, fallbackName?: string) => request<{ blob: Blob; filename: string }>(path, { asBlob: true, fallbackName }),
-  put: <T>(path: string, body?: unknown) => request<T>(path, { method: "PUT", body }),
+  put: <T>(path: string, body?: unknown, opts?: Pick<RequestOptions, "keepalive">) => request<T>(path, { method: "PUT", body, ...opts }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: "PATCH", body }),
-  delete: <T>(path: string, query?: Record<string, QueryValue>) => request<T>(path, { method: "DELETE", query }),
+  delete: <T>(path: string, query?: Record<string, QueryValue>, opts?: Pick<RequestOptions, "keepalive">) =>
+    request<T>(path, { method: "DELETE", query, ...opts }),
 };

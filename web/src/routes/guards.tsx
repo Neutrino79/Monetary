@@ -3,6 +3,7 @@ import { selectIsAdmin, selectIsSuperuser, useAuthStore } from "@/store/authStor
 import { useBranding, useDemoMode } from "@/hooks/queries";
 import { Button } from "@/components/ui/Button";
 import { PasswordChangeRequiredPage } from "@/pages/auth/PasswordChangeRequiredPage";
+import { PreferencesProvider } from "@/lib/preferences/PreferencesProvider";
 
 function HydratingScreen() {
   const { name } = useBranding();
@@ -36,14 +37,18 @@ export function ProtectedRoute() {
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   // A temporary password (set by an administrator) must be replaced before anything else is reachable.
   if (account?.mustChangePassword) return <PasswordChangeRequiredPage />;
-  return <Outlet />;
+  return (
+    <PreferencesProvider>
+      <Outlet />
+    </PreferencesProvider>
+  );
 }
 
 export function GuestOnlyRoute() {
   const isHydrating = useAuthStore((s) => s.isHydrating);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   if (isHydrating) return <HydratingScreen />;
-  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
+  if (isAuthenticated) return <Navigate to="/" replace />; // the landing page decides where
   return <Outlet />;
 }
 
