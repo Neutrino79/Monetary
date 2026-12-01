@@ -201,6 +201,7 @@ All routes are under `/api/v0.5`. Full detail is in `/docs` (when enabled); this
 | `friends` | `POST /friends`, `GET /friends`, `PATCH /friends/{id}` (name, email, phone), `DELETE /friends/{id}`, `GET /friends/balances`, `GET /friends/{id}/statement` (every entry against the friend, oldest first: `entryType`, `date` in the owner's timezone, `delta`, `runningBalance`, and for payments `settlesEntryId` / `paymentGroup`), `GET /friends/{id}/bills?open=` (splits they owe you and expenses they paid for you, each with `amount`, `paid`, `matched`, `remaining`, `status`, and `paidFromAccountId` / `paidFromAccountName` -- the account a split you paid came out of, `null` for a friend-paid expense), `GET /friends/{id}/matches`, `GET /friends/{id}/unassigned-payments` |
 | `transactions` | **Flat API:** `POST /transactions` (one body for every type -- income, expense, transfer, split, fronted, settlement, refund, adjustment), `GET /transactions` (server-side filter / sort / group / paging), `GET /transactions/groups` (group headers), `GET/PATCH/DELETE /transactions/{id}`, `GET /transactions/{id}/postings` (the raw double-entry view). Typed creates `POST /transactions/{expense,income,refund,adjustment}` remain. |
 | `tags` | `POST /tags`, `GET /tags` (every tag, alphabetical, with its `uses` count of live transactions), `PATCH /tags/{id}` (rename; onto an existing tag it merges), `DELETE /tags/{id}` (removes the tag from every transaction). See *Tags* below. |
+| `preferences` | `GET /preferences` (every saved preference of the signed-in user's ledger), `PUT /preferences/{key}` (create or replace one), `DELETE /preferences/{key}` (reset one), `DELETE /preferences` (reset all). See *Preferences* below. |
 | `splits` | `POST /splits`, `POST /splits/fronted`, `GET /splits`, `GET/PATCH/DELETE /splits/{id}` |
 | `transfers` | `POST /transfers`, `GET /transfers`, `PATCH/DELETE /transfers/{id}` |
 | `settlements` | `POST /settlements` (pay specific bills: `{friendId, accountId, allocations: [{billId, amount}], matches?: [{owedToMeId, owedByMeId, amount}], date?, note?}`; one settlement entry per bill, sharing a `paymentGroup`; `matches` are created first in the same transaction, and `allocations` may be empty when they cover everything, which moves no money), `POST /settlements/plan` (preview a settlement over bills in both directions, writes nothing: `{friendId, items: [{billId, amount?}], pairs?: [{owedToMeId, owedByMeId, amount}]}` returns `{direction: receive|pay|none, currency, amountPoints, owedToMePoints, owedByMePoints, pairs, allocations}`; pairs default to oldest first, and a choice that leaves both directions unpaid is rejected), `GET /settlements`, `PATCH /settlements/{id}` (note only), `DELETE /settlements/{id}`, `POST /settlements/{id}/assign` (tie an unassigned old payment to bills) |
@@ -320,6 +321,22 @@ All routes are under `/api/v0.5`. Full detail is in `/docs` (when enabled); this
 - **`GET /reports/trends/...`** -- monthly time series for the last N months.
 - **Split/fronted `DELETE` takes `?removeLinked=true`** (replaces `force` / `remove_settlements`) query param
   (not a body -- DELETE-with-body is non-standard and some HTTP clients/proxies mishandle it).
+
+### Preferences
+
+UI settings and saved screen state (theme, landing page, filters, sorting) live in the user's own ledger,
+in the `ui_preference` table, so one user can never read another's. Every call needs the signed-in user.
+
+- `GET /preferences` returns `{"items": [{"key", "value", "updatedAt"}]}`, ordered by key. The web app
+  loads this once after sign-in.
+- `PUT /preferences/{key}` with `{"value": {...}}` creates or replaces one preference and returns it.
+  `DELETE /preferences/{key}` forgets it (also `200` if it was never saved); `DELETE /preferences` forgets
+  all of them.
+- The `value` is an opaque JSON object the web app owns (it stores `{"v": <version>, "data": {...}}` and
+  upgrades old versions itself). The server never reads inside it. It enforces only the key shape (dotted
+  words such as `view.transactions`, at most four parts, letters and digits), at most 16 KB per value and
+  at most 64 keys; anything else is `422`.
+- Never stored here: passwords, tokens, search text, form drafts or modal state.
 
 ## Administration (admins and the superuser)
 

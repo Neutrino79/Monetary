@@ -30,6 +30,7 @@ from monetary.presentation.api.routers import (
     friends,
     meta,
     owner,
+    preferences,
     reports,
     matches,
     settlements,
@@ -145,6 +146,7 @@ app.include_router(matches.router)
 app.include_router(transfers.router)
 app.include_router(settlements.router)
 app.include_router(tags.router)
+app.include_router(preferences.router)
 app.include_router(reports.router)
 
 

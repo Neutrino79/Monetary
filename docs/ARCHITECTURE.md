@@ -487,6 +487,20 @@ comes back online or the tab becomes visible, and refetches the data once the se
 shows the state to the person. Writes are never queued or replayed: with no connection they fail at once so the
 person knows they were not saved; reads are retried for temporary failures only (no connection, 5xx).
 
+### User preferences (web)
+
+What the app remembers for a user (theme, sidebar, landing page, rows per page, and each list's filters, date
+range, sorting and grouping) lives in the user's own ledger database, in the `ui_preference` table (one JSON
+value per key), through `GET/PUT/DELETE /preferences`. The server checks only the key shape, the size and the
+number of keys; the web app owns what a value means, its version and how an old one is upgraded
+(`web/src/lib/preferences/`). `usePersistedState(key, spec)` is the one way a screen saves state: it reads the
+per-user browser cache first (so nothing flashes), replaces it with the server's copy once that arrives, and
+writes changes back debounced (also when the tab is hidden); a change that cannot be sent is kept and retried.
+A restored value is validated before use (deleted accounts, categories and tags are skipped, a bad date range
+falls back to the current month), a link such as `?category=` always wins over the saved view and never
+overwrites it, and search text, forms, tokens and passwords are never saved. The last theme is also kept per
+device (`emx_device`) only for the sign-in screen.
+
 ## 9. API authentication
 
 The owner is bootstrapped through `POST /api/v0.5/setup/init`. Subsequent API
