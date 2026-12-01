@@ -66,7 +66,7 @@ export function SignupPage() {
       }
       await setupAccount({ name: name.trim(), email: email.trim(), password, timezone, homeCurrencyCode: currency.toUpperCase(), securityQuestionId: selectedQuestion, securityAnswer: answer.trim() });
       toast.show(`Account created — welcome to ${appName}!`, { variant: "success" });
-      navigate("/dashboard");
+      navigate("/");
     } catch (e) {
       if (ApiError.isApiError(e) && e.code === "ALREADY_SETUP") setRaced(true);
       else setError(e instanceof Error ? e.message : "Something went wrong.");

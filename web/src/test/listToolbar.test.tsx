@@ -50,7 +50,7 @@ function renderTable(at = '/') {
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <MemoryRouter initialEntries={[at]}>
-          <TransactionTable allowedTypes={['expense']} title="Expenses" description="d" />
+          <TransactionTable viewKey="view.transactions" allowedTypes={['expense']} title="Expenses" description="d" />
         </MemoryRouter>
       </ToastProvider>
     </QueryClientProvider>,

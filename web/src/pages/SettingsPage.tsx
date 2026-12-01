@@ -15,6 +15,7 @@ import { currencySymbol } from "@/lib/utils/format";
 import type { LedgerMode } from "@/types";
 import { useFormError } from "@/lib/hooks/useFormErrors";
 import { AccountCard, DeleteAccountCard, SecurityQuestionCard, SignedInDevicesCard } from "@/components/settings/AccountCards";
+import { PreferencesCard } from "@/components/settings/PreferencesCard";
 
 export function SettingsPage() {
   const user = useAuthStore((s) => s.user);
@@ -133,6 +134,8 @@ export function SettingsPage() {
               </Button>
             </div>
           </Card>
+
+          <PreferencesCard />
         </div>
 
         <div className="flex flex-col gap-5">

@@ -1,13 +1,12 @@
-import { Fragment, useEffect, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Plus, Search } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Plus, RotateCcw, Search } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import type { Transaction, TransactionType } from "@/types";
-import type { TransactionGroupBy } from "@/types/api";
 import { useAccounts, useCategories, useFriends, useTags, useTransactionGroups, useTransactions } from "@/hooks/queries";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useLookups } from "@/hooks/useLookups";
 import { formatDate, clamp } from "@/lib/utils/format";
-import { currentMonthRange, monthLabel, rangeToFilters, type DateRange } from "@/lib/utils/dateRange";
+import { monthLabel, rangeLabel, rangeToFilters, type DateRange } from "@/lib/utils/dateRange";
 import { TXN_TYPE_META } from "@/lib/utils/entityVisuals";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/form";
@@ -15,7 +14,19 @@ import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/primitives
 import { ControlStrip, FilterField, StripDate, StripFilters, StripGroup, StripSearch, type GroupOption } from "@/components/list/ControlStrip";
 import { TxnBadge, TxnAmount } from "./chips";
 import { cn } from "@/lib/utils/cn";
+import { usePersistedState } from "@/lib/preferences/usePersistedState";
 import { TransactionForm } from "./TransactionForm";
+import {
+  PAGE_SIZE_SPEC,
+  TRANSACTION_VIEW,
+  defaultTransactionView,
+  isDefaultView,
+  type GroupChoice,
+  type SortDir,
+  type SortKey,
+  type TransactionView,
+  type TransactionViewKey,
+} from "./transactionView";
 import { TxnDetailDrawer } from "./TxnDetailDrawer";
 
 interface FilterState {
@@ -27,12 +38,8 @@ interface FilterState {
   friendId: string;
   tag: string;
 }
-const defaultFilters = (): FilterState => ({ search: "", range: currentMonthRange(), accountId: "", categoryId: "", type: "", friendId: "", tag: "" });
 
-type SortKey = "date" | "description" | "amount" | "category" | "account";
-type SortDir = "asc" | "desc";
-
-const GROUP_OPTIONS: (GroupOption & { value: "none" | TransactionGroupBy })[] = [
+const GROUP_OPTIONS: (GroupOption & { value: GroupChoice })[] = [
   { value: "none", label: "None" },
   { value: "date", label: "Day" },
   { value: "month", label: "Month" },
@@ -44,6 +51,9 @@ const GROUP_OPTIONS: (GroupOption & { value: "none" | TransactionGroupBy })[] = 
 
 const selectLook = "w-full";
 
+/** The link parameters that open a list on a specific filter. */
+const LINK_PARAMS = ["category", "month", "tag", "from", "to", "date"];
+
 type TableProps = React.ComponentProps<typeof TransactionTableInner>;
 
 /** Opens on the filters in the link (`?category=`, `?month=`, `?date=`, `?tag=`); following another such link starts afresh. */
@@ -53,6 +63,7 @@ export function TransactionTable(props: TableProps) {
 }
 
 function TransactionTableInner({
+  viewKey,
   allowedTypes,
   title,
   description,
@@ -63,9 +74,11 @@ function TransactionTableInner({
   addType = "expense",
   emptyTitle = "No transactions found",
   emptyDescription = "Try adjusting your filters, or add a new transaction.",
-  pageSize = 12,
+  pageSize: defaultPageSize = 12,
   headerExtra,
 }: {
+  /** Where this list saves its filters, sorting and grouping (one key per screen). */
+  viewKey: TransactionViewKey;
   allowedTypes: TransactionType[];
   title: string;
   description: string;
@@ -80,18 +93,31 @@ function TransactionTableInner({
   /** Page-specific controls shown between the title and the toolbar (e.g. Shared's "Paid by"). */
   headerExtra?: React.ReactNode;
 }) {
-  const { data: accounts = [] } = useAccounts();
-  const { data: categories = [] } = useCategories();
-  const { data: friends = [] } = useFriends();
-  const { data: allTags = [] } = useTags();
+  const accountsQuery = useAccounts();
+  const categoriesQuery = useCategories();
+  const friendsQuery = useFriends();
+  const tagsQuery = useTags();
+  const { data: accounts = [] } = accountsQuery;
+  const { data: categories = [] } = categoriesQuery;
+  const { data: friends = [] } = friendsQuery;
+  const { data: allTags = [] } = tagsQuery;
   const lookups = useLookups();
   const isPhone = useMediaQuery("(max-width: 640px)");
 
   // The date filter starts on the current month; "All time" is a deliberate choice in the filters.
   // Links from elsewhere (a budget on the Dashboard) can open the list on a category and month.
   const [params] = useSearchParams();
-  const [filters, setFilters] = useState<FilterState>(() => {
-    const f = defaultFilters();
+  // Without a link, the list reopens as the user last left it (see transactionView.ts); a link always wins
+  // and is never saved over their view until they change something themselves.
+  const persisted = usePersistedState(viewKey, TRANSACTION_VIEW);
+  const [opening] = useState(() => {
+    const fromSaved = !LINK_PARAMS.some((k) => params.has(k)) && persisted.saved;
+    const view = fromSaved ? persisted.value : defaultTransactionView();
+    return { view, restored: fromSaved && !isDefaultView(view) };
+  });
+  const [rawFilters, setFilters] = useState<FilterState>(() => {
+    const { view } = opening;
+    const f: FilterState = { search: "", range: view.range, accountId: view.accountId, categoryId: view.categoryId, type: view.type, friendId: view.friendId, tag: view.tag };
     const category = params.get("category");
     const month = params.get("month");
     const tag = params.get("tag");
@@ -113,9 +139,31 @@ function TransactionTableInner({
     if (date && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date)) f.range = { mode: "custom", from: date, to: date };   // one day, from the pace chart
     return f;
   });
-  const [groupBy, setGroupBy] = useState<"none" | TransactionGroupBy>("none");
-  const [sortKey, setSortKey] = useState<SortKey>("date");
-  const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [groupBy, setGroupBy] = useState<GroupChoice>(opening.view.groupBy);
+  const [sortKey, setSortKey] = useState<SortKey>(opening.view.sortKey);
+  const [sortDir, setSortDir] = useState<SortDir>(opening.view.sortDir);
+  const pageSizePreference = usePersistedState("ui.pageSize", PAGE_SIZE_SPEC);
+  const pageSize = pageSizePreference.saved ? pageSizePreference.value.size : defaultPageSize;
+  /** "Filters restored" is shown until the user changes something or resets. */
+  const [restoredNote, setRestoredNote] = useState(opening.restored);
+  /** Only the user's own changes are saved, never a list that merely opened (from a link, or from the saved view). */
+  const touched = useRef(false);
+
+  // A saved account, category, friend or tag may have been deleted since. Hold the first request until
+  // those lists are known, then leave out what no longer exists instead of asking for it.
+  const refsToCheck = opening.restored && !!(rawFilters.accountId || rawFilters.categoryId || rawFilters.friendId || rawFilters.tag);
+  const listsSettled = ![accountsQuery, categoriesQuery, friendsQuery, tagsQuery].some((q) => q.isPending);
+  const verified = !refsToCheck || listsSettled;
+  const filters = useMemo(() => {
+    if (!verified || !opening.restored) return rawFilters; // a link is taken as it is; only a saved view is checked
+    const next = { ...rawFilters };
+    if (accountsQuery.isSuccess && next.accountId && !accounts.some((a) => String(a.id) === next.accountId)) next.accountId = "";
+    if (categoriesQuery.isSuccess && next.categoryId && !categories.some((c) => String(c.id) === next.categoryId)) next.categoryId = "";
+    if (friendsQuery.isSuccess && next.friendId && !friends.some((x) => String(x.id) === next.friendId)) next.friendId = "";
+    if (tagsQuery.isSuccess && next.tag && !allTags.some((t) => t.name === next.tag)) next.tag = "";
+    return JSON.stringify(next) === JSON.stringify(rawFilters) ? rawFilters : next;
+  }, [verified, opening.restored, rawFilters, accountsQuery.isSuccess, categoriesQuery.isSuccess, friendsQuery.isSuccess, tagsQuery.isSuccess, accounts, categories, friends, allTags]);
+  const skipped = opening.restored && filters !== rawFilters;
   const [page, setPage] = useState(1);
   const [addOpen, setAddOpen] = useState(false);
   const [selectedTxn, setSelectedTxn] = useState<Transaction | null>(null);
@@ -131,7 +179,7 @@ function TransactionTableInner({
 
   // Filtering, sorting, grouping and paging all happen on the server.
   const baseFilters = {
-    type: filters.type ? [filters.type as TransactionType] : allowedTypes,
+    type: filters.type && allowedTypes.includes(filters.type as TransactionType) ? [filters.type as TransactionType] : allowedTypes,
     search: search || undefined,
     ...rangeToFilters(filters.range),
     accountId: filters.accountId ? Number(filters.accountId) : undefined,
@@ -147,8 +195,8 @@ function TransactionTableInner({
     groupBy: grouped ? groupBy : undefined,
     limit: pageSize,
     offset: (page - 1) * pageSize,
-  });
-  const groupsQuery = useTransactionGroups({ ...baseFilters, direction: sortKey === "date" ? sortDir : "desc", groupBy: grouped ? groupBy : undefined });
+  }, verified);
+  const groupsQuery = useTransactionGroups({ ...baseFilters, direction: sortKey === "date" ? sortDir : "desc", groupBy: grouped ? groupBy : undefined }, verified);
   const groupsByKey = new Map((groupsQuery.data ?? []).map((g) => [g.key, g]));
 
   const pageRows = query.data?.items ?? [];
@@ -165,12 +213,41 @@ function TransactionTableInner({
   const typesKey = allowedTypes.join(",");
   useEffect(() => setPage(1), [typesKey]);
 
+  // Save the view after the user's own changes (the hook skips a write that changes nothing).
+  const { range, accountId, categoryId, type, friendId, tag } = filters;
+  const savePersisted = persisted.set;
+  useEffect(() => {
+    if (!touched.current) return;
+    savePersisted({ range, accountId, categoryId, type, friendId, tag, groupBy, sortKey, sortDir });
+  }, [savePersisted, range, accountId, categoryId, type, friendId, tag, groupBy, sortKey, sortDir]);
+
+  function userChanged() {
+    touched.current = true;
+    setRestoredNote(false);
+  }
+
   function updateFilter<K extends keyof FilterState>(key: K, value: FilterState[K]) {
+    if (key !== "search") userChanged();
     setFilters((prev) => ({ ...prev, [key]: value }));
     setPage(1);
   }
 
+  /** Back to a fresh list: the current month, no filters, newest first, no grouping; and forget the saved view. */
+  function resetView() {
+    const fresh: TransactionView = defaultTransactionView();
+    touched.current = false;
+    setRestoredNote(false);
+    setFilters((f) => ({ ...f, range: fresh.range, accountId: "", categoryId: "", type: "", friendId: "", tag: "" }));
+    setGroupBy("none");
+    setSortKey("date");
+    setSortDir("desc");
+    setCollapsed(new Set());
+    setPage(1);
+    persisted.reset();
+  }
+
   function toggleSort(key: SortKey) {
+    userChanged();
     if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     else {
       setSortKey(key);
@@ -194,6 +271,7 @@ function TransactionTableInner({
 
   function resetFilters() {
     // Clears the filters in the panel; the date and the search box stay as they are.
+    userChanged();
     setFilters((prev) => ({ ...prev, type: "", accountId: "", categoryId: "", friendId: "", tag: "" }));
     setPage(1);
   }
@@ -321,7 +399,8 @@ function TransactionTableInner({
             value={groupBy}
             options={GROUP_OPTIONS}
             onChange={(v) => {
-              setGroupBy(v as "none" | TransactionGroupBy);
+              userChanged();
+              setGroupBy(v as GroupChoice);
               setCollapsed(new Set());
               setPage(1);
             }}
@@ -335,12 +414,24 @@ function TransactionTableInner({
 
       {headerExtra}
 
+      {restoredNote && (
+        <div role="status" className="mb-4 inline-flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-full border border-line bg-paper-raised py-1 pl-3.5 pr-1.5 text-[12.5px] text-ink-soft">
+          <span>
+            Filters restored{rangeLabel(filters.range) ? ` · ${rangeLabel(filters.range)}` : ""}
+            {skipped ? " · some saved filters no longer exist and were skipped" : ""}
+          </span>
+          <button type="button" onClick={resetView} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold text-ink hover:bg-paper-sunken">
+            <RotateCcw size={12} aria-hidden /> Reset
+          </button>
+        </div>
+      )}
+
       {groupBy === "tag" && (
         <p className="mb-3 text-[12.5px] text-ink-faint">A transaction with several tags is listed under each of them, so group counts can add up to more than the total.</p>
       )}
 
       <div className="overflow-hidden rounded-2xl border border-line bg-paper-raised">
-        {query.isLoading ? (
+        {query.isLoading || !verified ? (
           <SkeletonRows count={5} className="p-5" />
         ) : query.isError ? (
           <div className="p-5">

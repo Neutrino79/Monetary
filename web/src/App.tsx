@@ -10,6 +10,7 @@ import { AdminPlatformPage } from "@/pages/admin/AdminPlatformPage";
 import { AppShell } from "@/components/layout/AppShell";
 import { ConnectionBanner } from "@/components/layout/ConnectionBanner";
 import { useBranding } from "@/hooks/queries";
+import { LandingRedirect } from "@/lib/preferences/LandingRedirect";
 
 const LoginPage = lazy(() => import("@/pages/auth/LoginPage").then((m) => ({ default: m.LoginPage })));
 const SignupPage = lazy(() => import("@/pages/auth/SignupPage").then((m) => ({ default: m.SignupPage })));
@@ -58,6 +59,7 @@ export default function App() {
           </Route>
 
           <Route element={<ProtectedRoute />}>
+            <Route path="/" element={<LandingRedirect />} />
             <Route element={<AppShell />}>
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/transactions" element={<TransactionsPage />} />
@@ -84,7 +86,6 @@ export default function App() {
             </Route>
           </Route>
 
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </Suspense>
