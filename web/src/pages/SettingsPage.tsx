@@ -15,9 +15,24 @@ import { currencySymbol } from "@/lib/utils/format";
 import type { LedgerMode } from "@/types";
 import { useFormError } from "@/lib/hooks/useFormErrors";
 import { AccountCard, DeleteAccountCard, SecurityQuestionCard, SignedInDevicesCard } from "@/components/settings/AccountCards";
+import { Tabs, TabPanel, type TabDef } from "@/components/ui/Tabs";
+import { useSearchParams } from "react-router-dom";
 import { PreferencesCard } from "@/components/settings/PreferencesCard";
 
+const TABS: TabDef[] = [
+  { value: "profile", label: "Profile" },
+  { value: "preferences", label: "Preferences" },
+  { value: "security", label: "Security" },
+  { value: "data", label: "Data" },
+];
+
+/** Two balanced columns on a desktop, one on a phone. */
+const Columns = ({ children }: { children: React.ReactNode }) => <div className="grid grid-cols-2 items-start gap-5 max-[900px]:grid-cols-1">{children}</div>;
+const Stack = ({ children }: { children: React.ReactNode }) => <div className="flex min-w-0 flex-col gap-5">{children}</div>;
+
 export function SettingsPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.some((t) => t.value === params.get("tab")) ? (params.get("tab") as string) : "profile";
   const user = useAuthStore((s) => s.user);
   const updateProfile = useAuthStore((s) => s.updateProfile);
   const theme = useUiStore((s) => s.theme);
@@ -67,106 +82,133 @@ export function SettingsPage() {
         <p className="mt-1 text-[13.5px] text-ink-soft">Your profile, ledger behavior, and how {appName} is configured.</p>
       </div>
 
-      {/* Two columns on a desktop. Left: your account, devices and ledger mode. Right: how the app behaves, then every card you edit or manage. */}
-      <div className="grid grid-cols-2 items-start gap-5 max-[900px]:grid-cols-1">
-        <div className="flex min-w-0 flex-col gap-5">
-          {!isDemo && <AccountCard />}
-          {!isDemo && <SignedInDevicesCard />}
-          <Card>
-            <div className="mb-1 text-[14.5px] font-semibold">Ledger mode</div>
-            <p className="mb-4 text-[12.8px] text-ink-faint">Controls how edits and deletes to posted transactions are handled.</p>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                onClick={() => changeLedgerMode("DIRECT")}
-                className={`flex flex-col justify-start rounded-[10px] border p-3.5 text-left ${ledgerMode === "DIRECT" ? "border-ink bg-paper-sunken" : "border-line"}`}
-              >
-                <div className="text-[13.3px] font-semibold">DIRECT</div>
-                <div className="mt-1 text-[12px] text-ink-faint">Edits and deletes change the record in place. Simple, no trace left behind.</div>
-              </button>
-              <button
-                onClick={() => changeLedgerMode("STRICT")}
-                className={`flex flex-col justify-start rounded-[10px] border p-3.5 text-left ${ledgerMode === "STRICT" ? "border-ink bg-paper-sunken" : "border-line"}`}
-              >
-                <div className="text-[13.3px] font-semibold">STRICT</div>
-                <div className="mt-1 text-[12px] text-ink-faint">Edits and deletes post a reversal instead — the original always stays in history.</div>
-              </button>
-            </div>
-          </Card>
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-5">
-          <PreferencesCard />
-
-          <Card>
-            <div className="mb-4 text-[14.5px] font-semibold">Appearance</div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-[13.3px]">
-                {theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}
-                {theme === "dark" ? "Dark theme" : "Light theme"}
+      <Tabs tabs={TABS} value={tab} onValueChange={(v) => setParams(v === "profile" ? {} : { tab: v }, { replace: true })}>
+        {/* Every panel stays mounted (just hidden) so a half-typed password or name survives a tab switch. */}
+        <TabPanel value="profile" forceMount className="data-[state=inactive]:hidden">
+          <Columns>
+            <Stack>
+            <Card>
+              <div className="mb-4 text-[14.5px] font-semibold">Profile</div>
+              <div className="grid grid-cols-2 gap-4 max-[480px]:grid-cols-1">
+                <FormField label="Full name">
+                  <Input value={name} onChange={(e) => setName(e.target.value)} />
+                </FormField>
+                <FormField label="Email" hint="Contact support to change your email.">
+                  <Input value={user?.email ?? ""} disabled />
+                </FormField>
+                <FormField label="Timezone">
+                  <Select value={timezone} onChange={(e) => setTimezone(e.target.value)}>
+                    {timezoneOptions(user?.timezone).map((tz: string) => (
+                      <option key={tz} value={tz}>
+                        {tz}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+                <FormField label="Home currency" hint="Set at setup; can't be changed.">
+                  <Input value={`${user?.homeCurrencyCode ?? appConfig.currencyCode} (${currencySymbol()})`} disabled />
+                </FormField>
               </div>
-              <Button variant="secondary" size="sm" onClick={toggleTheme}>
-                Switch to {theme === "dark" ? "light" : "dark"}
-              </Button>
-            </div>
-          </Card>
-
-          <Card>
-            <div className="mb-4 text-[14.5px] font-semibold">Profile</div>
-            <div className="grid grid-cols-2 gap-4 max-[480px]:grid-cols-1">
-              <FormField label="Full name">
-                <Input value={name} onChange={(e) => setName(e.target.value)} />
-              </FormField>
-              <FormField label="Email" hint="Contact support to change your email.">
-                <Input value={user?.email ?? ""} disabled />
-              </FormField>
-              <FormField label="Timezone">
-                <Select value={timezone} onChange={(e) => setTimezone(e.target.value)}>
-                  {timezoneOptions(user?.timezone).map((tz: string) => (
-                    <option key={tz} value={tz}>
-                      {tz}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
-              <FormField label="Home currency" hint="Set at setup; can't be changed.">
-                <Input value={`${user?.homeCurrencyCode ?? appConfig.currencyCode} (${currencySymbol()})`} disabled />
-              </FormField>
-            </div>
-            <div className="mt-4">
-              <Button onClick={saveProfile} disabled={saving}>
-                {saving ? "Saving…" : "Save changes"}
-              </Button>
-            </div>
-          </Card>
-
-          <ChangePasswordCard />
-          {!isDemo && <SecurityQuestionCard />}
-          <ExportCard />
-          <Card>
-            <div className="mb-4 text-[14.5px] font-semibold">About this instance</div>
-            <div className="flex items-center gap-3 border-b border-dashed border-line py-3">
-              <LogoMark size={32} />
-              <div>
-                <div className="text-[13.3px] font-semibold">{appName}</div>
-                <div className="text-[11.5px] text-ink-faint">{tagline}</div>
+              <div className="mt-4">
+                <Button onClick={saveProfile} disabled={saving}>
+                  {saving ? "Saving…" : "Save changes"}
+                </Button>
               </div>
-            </div>
-            <div className="flex items-center gap-3 border-b border-dashed border-line py-3">
-              <span className="flex h-8 w-8 flex-none items-center justify-center rounded-[10px] bg-paper-sunken text-ink-soft">
-                <Server size={15} />
-              </span>
-              <div>
-                <div className="text-[13.3px] font-semibold">Backend</div>
-                <div className="text-[11.5px] text-ink-faint">{appConfig.apiBaseUrl}</div>
+            </Card>
+            </Stack>
+            <Stack>
+              {!isDemo && <AccountCard />}
+            <Card>
+              <div className="mb-4 text-[14.5px] font-semibold">Appearance</div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[13.3px]">
+                  {theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}
+                  {theme === "dark" ? "Dark theme" : "Light theme"}
+                </div>
+                <Button variant="secondary" size="sm" onClick={toggleTheme}>
+                  Switch to {theme === "dark" ? "light" : "dark"}
+                </Button>
               </div>
-            </div>
-            <div className="py-3 text-[11.5px] text-ink-faint">
-              Questions? Reach out at <span className="font-medium text-ink-soft">{appConfig.supportEmail}</span>
-            </div>
-          </Card>
-          {!isDemo && <DeleteAccountCard />}
-        </div>
-      </div>
+            </Card>
+            </Stack>
+          </Columns>
+        </TabPanel>
+
+        <TabPanel value="preferences" forceMount className="data-[state=inactive]:hidden">
+          <Columns>
+            <Stack>
+              <PreferencesCard />
+            </Stack>
+            <Stack>
+            <Card>
+              <div className="mb-1 text-[14.5px] font-semibold">Ledger mode</div>
+              <p className="mb-4 text-[12.8px] text-ink-faint">Controls how edits and deletes to posted transactions are handled.</p>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  onClick={() => changeLedgerMode("DIRECT")}
+                  className={`flex flex-col justify-start rounded-[10px] border p-3.5 text-left ${ledgerMode === "DIRECT" ? "border-ink bg-paper-sunken" : "border-line"}`}
+                >
+                  <div className="text-[13.3px] font-semibold">DIRECT</div>
+                  <div className="mt-1 text-[12px] text-ink-faint">Edits and deletes change the record in place. Simple, no trace left behind.</div>
+                </button>
+                <button
+                  onClick={() => changeLedgerMode("STRICT")}
+                  className={`flex flex-col justify-start rounded-[10px] border p-3.5 text-left ${ledgerMode === "STRICT" ? "border-ink bg-paper-sunken" : "border-line"}`}
+                >
+                  <div className="text-[13.3px] font-semibold">STRICT</div>
+                  <div className="mt-1 text-[12px] text-ink-faint">Edits and deletes post a reversal instead — the original always stays in history.</div>
+                </button>
+              </div>
+            </Card>
+            </Stack>
+          </Columns>
+        </TabPanel>
+
+        <TabPanel value="security" forceMount className="data-[state=inactive]:hidden">
+          <Columns>
+            <Stack>
+              <ChangePasswordCard />
+            </Stack>
+            <Stack>
+              {!isDemo && <SecurityQuestionCard />}
+              {!isDemo && <SignedInDevicesCard />}
+            </Stack>
+          </Columns>
+        </TabPanel>
+
+        <TabPanel value="data" forceMount className="data-[state=inactive]:hidden">
+          <Columns>
+            <Stack>
+              <ExportCard />
+            <Card>
+              <div className="mb-4 text-[14.5px] font-semibold">About this instance</div>
+              <div className="flex items-center gap-3 border-b border-dashed border-line py-3">
+                <LogoMark size={32} />
+                <div>
+                  <div className="text-[13.3px] font-semibold">{appName}</div>
+                  <div className="text-[11.5px] text-ink-faint">{tagline}</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 border-b border-dashed border-line py-3">
+                <span className="flex h-8 w-8 flex-none items-center justify-center rounded-[10px] bg-paper-sunken text-ink-soft">
+                  <Server size={15} />
+                </span>
+                <div>
+                  <div className="text-[13.3px] font-semibold">Backend</div>
+                  <div className="text-[11.5px] text-ink-faint">{appConfig.apiBaseUrl}</div>
+                </div>
+              </div>
+              <div className="py-3 text-[11.5px] text-ink-faint">
+                Questions? Reach out at <span className="font-medium text-ink-soft">{appConfig.supportEmail}</span>
+              </div>
+            </Card>
+            </Stack>
+            <Stack>
+              {!isDemo && <DeleteAccountCard />}
+            </Stack>
+          </Columns>
+        </TabPanel>
+      </Tabs>
     </div>
   );
 }

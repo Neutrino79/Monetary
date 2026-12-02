@@ -9,6 +9,7 @@ import { LandingRedirect } from '@/lib/preferences/LandingRedirect'
 import { landingPath, useRecordLastVisited } from '@/lib/preferences/navigation'
 import { usePreferenceStore } from '@/lib/preferences/store'
 import { PreferencesCard } from '@/components/settings/PreferencesCard'
+import { SettingsPage } from '@/pages/SettingsPage'
 import { ReportsPage } from '@/pages/ReportsPage'
 import { SharedPage } from '@/pages/SharedPage'
 import { ToastProvider } from '@/components/ui/Toast'
@@ -187,6 +188,29 @@ describe('pages that remember a choice', () => {
     expect(screen.getByRole('button', { name: 'Friend paid' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(screen.getByRole('button', { name: 'You paid' }))
     expect(usePreferenceStore.getState().entries['view.sharedPaidBy']?.data).toEqual({ paidBy: 'me' })
+  })
+})
+
+describe('the Settings tabs', () => {
+  it('opens on Profile, follows ?tab=, and keeps what was typed when switching tabs', async () => {
+    const user = userEvent.setup()
+    render(wrap(<SettingsPage />))
+    expect(screen.getByRole('tab', { name: 'Profile' })).toHaveAttribute('data-state', 'active')
+    await user.click(screen.getByRole('tab', { name: 'Security' }))
+    expect(screen.getByRole('tab', { name: 'Security' })).toHaveAttribute('data-state', 'active')
+    const field = () => screen.getAllByLabelText('Current password')[0] // the security-question card asks for it too
+    await user.type(field(), 'abc')
+    await user.click(screen.getByRole('tab', { name: 'Data' }))
+    await user.click(screen.getByRole('tab', { name: 'Security' }))
+    expect(field()).toHaveValue('abc')
+  })
+
+  it('opens the tab named in the link, and falls back to Profile for an unknown one', () => {
+    const { unmount } = render(wrap(<SettingsPage />, '/?tab=preferences'))
+    expect(screen.getByRole('tab', { name: 'Preferences' })).toHaveAttribute('data-state', 'active')
+    unmount()
+    render(wrap(<SettingsPage />, '/?tab=bogus'))
+    expect(screen.getByRole('tab', { name: 'Profile' })).toHaveAttribute('data-state', 'active')
   })
 })
 
