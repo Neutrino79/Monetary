@@ -180,31 +180,31 @@ export function SettingsPage() {
           <Columns>
             <Stack>
               <ExportCard />
-            <Card>
-              <div className="mb-4 text-[14.5px] font-semibold">About this instance</div>
-              <div className="flex items-center gap-3 border-b border-dashed border-line py-3">
-                <LogoMark size={32} />
-                <div>
-                  <div className="text-[13.3px] font-semibold">{appName}</div>
-                  <div className="text-[11.5px] text-ink-faint">{tagline}</div>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 border-b border-dashed border-line py-3">
-                <span className="flex h-8 w-8 flex-none items-center justify-center rounded-[10px] bg-paper-sunken text-ink-soft">
-                  <Server size={15} />
-                </span>
-                <div>
-                  <div className="text-[13.3px] font-semibold">Backend</div>
-                  <div className="text-[11.5px] text-ink-faint">{appConfig.apiBaseUrl}</div>
-                </div>
-              </div>
-              <div className="py-3 text-[11.5px] text-ink-faint">
-                Questions? Reach out at <span className="font-medium text-ink-soft">{appConfig.supportEmail}</span>
-              </div>
-            </Card>
+              {!isDemo && <DeleteAccountCard />}
             </Stack>
             <Stack>
-              {!isDemo && <DeleteAccountCard />}
+              <Card>
+                <div className="mb-4 text-[14.5px] font-semibold">About this instance</div>
+                <div className="flex items-center gap-3 border-b border-dashed border-line py-3">
+                  <LogoMark size={32} />
+                  <div>
+                    <div className="text-[13.3px] font-semibold">{appName}</div>
+                    <div className="text-[11.5px] text-ink-faint">{tagline}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 border-b border-dashed border-line py-3">
+                  <span className="flex h-8 w-8 flex-none items-center justify-center rounded-[10px] bg-paper-sunken text-ink-soft">
+                    <Server size={15} />
+                  </span>
+                  <div>
+                    <div className="text-[13.3px] font-semibold">Backend</div>
+                    <div className="text-[11.5px] text-ink-faint">{appConfig.apiBaseUrl}</div>
+                  </div>
+                </div>
+                <div className="py-3 text-[11.5px] text-ink-faint">
+                  Questions? Reach out at <span className="font-medium text-ink-soft">{appConfig.supportEmail}</span>
+                </div>
+              </Card>
             </Stack>
           </Columns>
         </TabPanel>
