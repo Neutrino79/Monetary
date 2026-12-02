@@ -6,7 +6,8 @@ import { CategoriesTab } from "@/components/reports/CategoriesTab";
 import { CompareTab } from "@/components/reports/CompareTab";
 import { BudgetsTab } from "@/components/reports/BudgetsTab";
 import { OutlookTab } from "@/components/reports/OutlookTab";
-import { parseRange, rangeMonths } from "@/lib/utils/reportRange";
+import { DEFAULT_RANGE, parseRange, rangeMonths, type ReportRange } from "@/lib/utils/reportRange";
+import { usePersistedState, type PersistedSpec } from "@/lib/preferences/usePersistedState";
 
 const TABS = [
   { value: "overview", label: "Overview" },
@@ -16,14 +17,30 @@ const TABS = [
   { value: "outlook", label: "Outlook" },
 ];
 
+const isTab = (value: unknown): value is string => TABS.some((t) => t.value === value);
+
+/** The tab and range the page reopens on (`view.reports`). A link with `?tab=` or `?range=` still wins. */
+const REPORTS_VIEW: PersistedSpec<{ tab: string; range: ReportRange }> = {
+  version: 1,
+  defaults: { tab: "overview", range: DEFAULT_RANGE },
+  parse: (d) => {
+    const { tab, range } = (d ?? {}) as { tab?: unknown; range?: unknown };
+    return { tab: isTab(tab) ? tab : "overview", range: parseRange(typeof range === "string" ? range : null) };
+  },
+};
+
 /** One page, one range: every tab reads the same stretch of months. All figures and judgements come from the API. */
 export function ReportsPage() {
   const [params, setParams] = useSearchParams();
-  const range = parseRange(params.get("range"));
+  const saved = usePersistedState("view.reports", REPORTS_VIEW);
+  const range = params.has("range") ? parseRange(params.get("range")) : saved.value.range;
   const requested = params.get("tab");
-  const tab = TABS.some((t) => t.value === requested) ? (requested as string) : "overview";
+  const tab = isTab(requested) ? requested : params.has("tab") ? "overview" : saved.value.tab;
   const months = rangeMonths(range);
-  const set = (key: string, value: string) => setParams((p) => { const n = new URLSearchParams(p); n.set(key, value); return n; }, { replace: true });
+  const set = (key: "tab" | "range", value: string) => {
+    setParams((p) => { const n = new URLSearchParams(p); n.set(key, value); return n; }, { replace: true });
+    saved.set({ tab: key === "tab" && isTab(value) ? value : tab, range: key === "range" ? parseRange(value) : range });
+  };
 
   return (
     <div>

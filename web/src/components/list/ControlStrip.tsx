@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import { Popover } from "radix-ui";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Layers, ListFilter, Search, X } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, History, Layers, ListFilter, RotateCcw, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { today } from "@/lib/utils/clock";
 import { DATE_PRESETS, activePreset, presetRange, rangeToFilters, shiftMonth, stripLabel, type DateRange } from "@/lib/utils/dateRange";
@@ -12,7 +12,7 @@ import { RangeCalendar } from "@/components/ui/RangeCalendar";
  * so a list's controls are always in the same place and never take more than one line.
  */
 
-const segment =
+export const segment =
   "flex items-center gap-2 px-3.5 text-[13.5px] font-medium text-ink transition-colors hover:bg-paper-sunken focus-visible:bg-paper-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring";
 
 export function ControlStrip({ children, className }: { children: ReactNode; className?: string }) {
@@ -81,6 +81,49 @@ export function StripSearch({
         </button>
       )}
     </label>
+  );
+}
+
+/**
+ * A small mark beside the search box while the list is showing a saved view. It opens a note saying what was
+ * restored, with the way back to a fresh list; the text is also announced to screen readers.
+ */
+export function StripRestored({ summary, skipped, onReset }: { summary: string; skipped: boolean; onReset: () => void }) {
+  const [open, setOpen] = useState(false);
+  const text = `Filters restored${summary ? ` · ${summary}` : ""}`;
+  return (
+    <>
+      <span role="status" className="sr-only">
+        {text}
+        {skipped ? " · some saved filters no longer exist and were skipped" : ""}
+      </span>
+      <Popover.Root open={open} onOpenChange={setOpen}>
+        <Popover.Trigger asChild>
+          <button type="button" aria-label="Filters restored" title="Filters restored" className={cn(segment, "w-10 justify-center px-0 text-accent")}>
+            <History size={16} aria-hidden />
+          </button>
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content align="start" sideOffset={8} collisionPadding={12} className="z-50 w-[min(18rem,calc(100vw-1.5rem))] rounded-[14px] border border-line-strong bg-paper-raised p-3.5 shadow-xl">
+            <div className="text-[13px] font-semibold">Filters restored</div>
+            <p className="mt-0.5 text-[12.5px] text-ink-soft">
+              {summary ? `${summary}. ` : ""}This list reopened the way you left it.
+              {skipped ? " Some saved filters no longer exist and were skipped." : ""}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onReset();
+              }}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-[13px] font-semibold text-ink hover:bg-paper-sunken"
+            >
+              <RotateCcw size={13} aria-hidden /> Reset
+            </button>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
+    </>
   );
 }
 

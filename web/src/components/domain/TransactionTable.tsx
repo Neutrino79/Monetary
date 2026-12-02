@@ -1,21 +1,50 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Plus, Search } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import type { Transaction, TransactionType } from "@/types";
-import type { TransactionGroupBy } from "@/types/api";
 import { useAccounts, useCategories, useFriends, useTags, useTransactionGroups, useTransactions } from "@/hooks/queries";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useLookups } from "@/hooks/useLookups";
 import { formatDate, clamp } from "@/lib/utils/format";
-import { currentMonthRange, monthLabel, rangeToFilters, type DateRange } from "@/lib/utils/dateRange";
+import { monthLabel, rangeLabel, rangeToFilters, type DateRange } from "@/lib/utils/dateRange";
 import { TXN_TYPE_META } from "@/lib/utils/entityVisuals";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/form";
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/primitives";
-import { ControlStrip, FilterField, StripDate, StripFilters, StripGroup, StripSearch, type GroupOption } from "@/components/list/ControlStrip";
+import { ControlStrip, FilterField, StripDate, StripFilters, StripGroup, StripRestored, StripSearch, type GroupOption } from "@/components/list/ControlStrip";
 import { TxnBadge, TxnAmount } from "./chips";
+import { ColumnsMenu } from "@/components/list/ColumnsMenu";
 import { cn } from "@/lib/utils/cn";
+import { usePersistedState } from "@/lib/preferences/usePersistedState";
 import { TransactionForm } from "./TransactionForm";
+import { renderCell } from "./TransactionCells";
+import { accountText as cellAccountText, categoryText as cellCategoryText } from "./transactionCellText";
+import {
+  COLUMN_LAYOUT,
+  availableColumnIds,
+  clampWidth,
+  columnDef,
+  columnsKey,
+  isSized,
+  moveShown,
+  visibleColumns,
+  type ColumnId,
+  type ColumnLayout,
+} from "./transactionColumns";
+import {
+  PAGE_SIZE_SPEC,
+  TRANSACTION_VIEW,
+  defaultTransactionView,
+  isDefaultView,
+  type GroupChoice,
+  type SortDir,
+  type SortKey,
+  type TransactionView,
+  type TransactionViewKey,
+} from "./transactionView";
 import { TxnDetailDrawer } from "./TxnDetailDrawer";
 
 interface FilterState {
@@ -27,12 +56,8 @@ interface FilterState {
   friendId: string;
   tag: string;
 }
-const defaultFilters = (): FilterState => ({ search: "", range: currentMonthRange(), accountId: "", categoryId: "", type: "", friendId: "", tag: "" });
 
-type SortKey = "date" | "description" | "amount" | "category" | "account";
-type SortDir = "asc" | "desc";
-
-const GROUP_OPTIONS: (GroupOption & { value: "none" | TransactionGroupBy })[] = [
+const GROUP_OPTIONS: (GroupOption & { value: GroupChoice })[] = [
   { value: "none", label: "None" },
   { value: "date", label: "Day" },
   { value: "month", label: "Month" },
@@ -44,6 +69,9 @@ const GROUP_OPTIONS: (GroupOption & { value: "none" | TransactionGroupBy })[] = 
 
 const selectLook = "w-full";
 
+/** The link parameters that open a list on a specific filter. */
+const LINK_PARAMS = ["category", "month", "tag", "from", "to", "date"];
+
 type TableProps = React.ComponentProps<typeof TransactionTableInner>;
 
 /** Opens on the filters in the link (`?category=`, `?month=`, `?date=`, `?tag=`); following another such link starts afresh. */
@@ -53,6 +81,7 @@ export function TransactionTable(props: TableProps) {
 }
 
 function TransactionTableInner({
+  viewKey,
   allowedTypes,
   title,
   description,
@@ -63,9 +92,11 @@ function TransactionTableInner({
   addType = "expense",
   emptyTitle = "No transactions found",
   emptyDescription = "Try adjusting your filters, or add a new transaction.",
-  pageSize = 12,
+  pageSize: defaultPageSize = 12,
   headerExtra,
 }: {
+  /** Where this list saves its filters, sorting and grouping (one key per screen). */
+  viewKey: TransactionViewKey;
   allowedTypes: TransactionType[];
   title: string;
   description: string;
@@ -80,18 +111,31 @@ function TransactionTableInner({
   /** Page-specific controls shown between the title and the toolbar (e.g. Shared's "Paid by"). */
   headerExtra?: React.ReactNode;
 }) {
-  const { data: accounts = [] } = useAccounts();
-  const { data: categories = [] } = useCategories();
-  const { data: friends = [] } = useFriends();
-  const { data: allTags = [] } = useTags();
+  const accountsQuery = useAccounts();
+  const categoriesQuery = useCategories();
+  const friendsQuery = useFriends();
+  const tagsQuery = useTags();
+  const { data: accounts = [] } = accountsQuery;
+  const { data: categories = [] } = categoriesQuery;
+  const { data: friends = [] } = friendsQuery;
+  const { data: allTags = [] } = tagsQuery;
   const lookups = useLookups();
   const isPhone = useMediaQuery("(max-width: 640px)");
 
   // The date filter starts on the current month; "All time" is a deliberate choice in the filters.
   // Links from elsewhere (a budget on the Dashboard) can open the list on a category and month.
   const [params] = useSearchParams();
-  const [filters, setFilters] = useState<FilterState>(() => {
-    const f = defaultFilters();
+  // Without a link, the list reopens as the user last left it (see transactionView.ts); a link always wins
+  // and is never saved over their view until they change something themselves.
+  const persisted = usePersistedState(viewKey, TRANSACTION_VIEW);
+  const [opening] = useState(() => {
+    const fromSaved = !LINK_PARAMS.some((k) => params.has(k)) && persisted.saved;
+    const view = fromSaved ? persisted.value : defaultTransactionView();
+    return { view, restored: fromSaved && !isDefaultView(view) };
+  });
+  const [rawFilters, setFilters] = useState<FilterState>(() => {
+    const { view } = opening;
+    const f: FilterState = { search: "", range: view.range, accountId: view.accountId, categoryId: view.categoryId, type: view.type, friendId: view.friendId, tag: view.tag };
     const category = params.get("category");
     const month = params.get("month");
     const tag = params.get("tag");
@@ -113,9 +157,31 @@ function TransactionTableInner({
     if (date && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date)) f.range = { mode: "custom", from: date, to: date };   // one day, from the pace chart
     return f;
   });
-  const [groupBy, setGroupBy] = useState<"none" | TransactionGroupBy>("none");
-  const [sortKey, setSortKey] = useState<SortKey>("date");
-  const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [groupBy, setGroupBy] = useState<GroupChoice>(opening.view.groupBy);
+  const [sortKey, setSortKey] = useState<SortKey>(opening.view.sortKey);
+  const [sortDir, setSortDir] = useState<SortDir>(opening.view.sortDir);
+  const pageSizePreference = usePersistedState("ui.pageSize", PAGE_SIZE_SPEC);
+  const pageSize = pageSizePreference.saved ? pageSizePreference.value.size : defaultPageSize;
+  /** "Filters restored" is shown until the user changes something or resets. */
+  const [restoredNote, setRestoredNote] = useState(opening.restored);
+  /** Only the user's own changes are saved, never a list that merely opened (from a link, or from the saved view). */
+  const touched = useRef(false);
+
+  // A saved account, category, friend or tag may have been deleted since. Hold the first request until
+  // those lists are known, then leave out what no longer exists instead of asking for it.
+  const refsToCheck = opening.restored && !!(rawFilters.accountId || rawFilters.categoryId || rawFilters.friendId || rawFilters.tag);
+  const listsSettled = ![accountsQuery, categoriesQuery, friendsQuery, tagsQuery].some((q) => q.isPending);
+  const verified = !refsToCheck || listsSettled;
+  const filters = useMemo(() => {
+    if (!verified || !opening.restored) return rawFilters; // a link is taken as it is; only a saved view is checked
+    const next = { ...rawFilters };
+    if (accountsQuery.isSuccess && next.accountId && !accounts.some((a) => String(a.id) === next.accountId)) next.accountId = "";
+    if (categoriesQuery.isSuccess && next.categoryId && !categories.some((c) => String(c.id) === next.categoryId)) next.categoryId = "";
+    if (friendsQuery.isSuccess && next.friendId && !friends.some((x) => String(x.id) === next.friendId)) next.friendId = "";
+    if (tagsQuery.isSuccess && next.tag && !allTags.some((t) => t.name === next.tag)) next.tag = "";
+    return JSON.stringify(next) === JSON.stringify(rawFilters) ? rawFilters : next;
+  }, [verified, opening.restored, rawFilters, accountsQuery.isSuccess, categoriesQuery.isSuccess, friendsQuery.isSuccess, tagsQuery.isSuccess, accounts, categories, friends, allTags]);
+  const skipped = opening.restored && filters !== rawFilters;
   const [page, setPage] = useState(1);
   const [addOpen, setAddOpen] = useState(false);
   const [selectedTxn, setSelectedTxn] = useState<Transaction | null>(null);
@@ -131,7 +197,7 @@ function TransactionTableInner({
 
   // Filtering, sorting, grouping and paging all happen on the server.
   const baseFilters = {
-    type: filters.type ? [filters.type as TransactionType] : allowedTypes,
+    type: filters.type && allowedTypes.includes(filters.type as TransactionType) ? [filters.type as TransactionType] : allowedTypes,
     search: search || undefined,
     ...rangeToFilters(filters.range),
     accountId: filters.accountId ? Number(filters.accountId) : undefined,
@@ -147,8 +213,8 @@ function TransactionTableInner({
     groupBy: grouped ? groupBy : undefined,
     limit: pageSize,
     offset: (page - 1) * pageSize,
-  });
-  const groupsQuery = useTransactionGroups({ ...baseFilters, direction: sortKey === "date" ? sortDir : "desc", groupBy: grouped ? groupBy : undefined });
+  }, verified);
+  const groupsQuery = useTransactionGroups({ ...baseFilters, direction: sortKey === "date" ? sortDir : "desc", groupBy: grouped ? groupBy : undefined }, verified);
   const groupsByKey = new Map((groupsQuery.data ?? []).map((g) => [g.key, g]));
 
   const pageRows = query.data?.items ?? [];
@@ -165,12 +231,41 @@ function TransactionTableInner({
   const typesKey = allowedTypes.join(",");
   useEffect(() => setPage(1), [typesKey]);
 
+  // Save the view after the user's own changes (the hook skips a write that changes nothing).
+  const { range, accountId, categoryId, type, friendId, tag } = filters;
+  const savePersisted = persisted.set;
+  useEffect(() => {
+    if (!touched.current) return;
+    savePersisted({ range, accountId, categoryId, type, friendId, tag, groupBy, sortKey, sortDir });
+  }, [savePersisted, range, accountId, categoryId, type, friendId, tag, groupBy, sortKey, sortDir]);
+
+  function userChanged() {
+    touched.current = true;
+    setRestoredNote(false);
+  }
+
   function updateFilter<K extends keyof FilterState>(key: K, value: FilterState[K]) {
+    if (key !== "search") userChanged();
     setFilters((prev) => ({ ...prev, [key]: value }));
     setPage(1);
   }
 
+  /** Back to a fresh list: the current month, no filters, newest first, no grouping; and forget the saved view. */
+  function resetView() {
+    const fresh: TransactionView = defaultTransactionView();
+    touched.current = false;
+    setRestoredNote(false);
+    setFilters((f) => ({ ...f, range: fresh.range, accountId: "", categoryId: "", type: "", friendId: "", tag: "" }));
+    setGroupBy("none");
+    setSortKey("date");
+    setSortDir("desc");
+    setCollapsed(new Set());
+    setPage(1);
+    persisted.reset();
+  }
+
   function toggleSort(key: SortKey) {
+    userChanged();
     if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     else {
       setSortKey(key);
@@ -194,6 +289,7 @@ function TransactionTableInner({
 
   function resetFilters() {
     // Clears the filters in the panel; the date and the search box stay as they are.
+    userChanged();
     setFilters((prev) => ({ ...prev, type: "", accountId: "", categoryId: "", friendId: "", tag: "" }));
     setPage(1);
   }
@@ -205,39 +301,56 @@ function TransactionTableInner({
     return fallback;
   }
 
-  function categoryText(t: Transaction): string {
-    if (t.type === "transfer") return "Transfer";
-    if (t.type === "settlement") return "Settlement";
-    return t.categoryId ? lookups.getCategory(t.categoryId)?.name ?? "\u2014" : "\u2014";
-  }
-  function accountText(t: Transaction): string {
-    if (t.type === "transfer") return `${lookups.getAccount(t.accountId)?.name} \u2192 ${lookups.getAccount(t.toAccountId)?.name}`;
-    if (t.type === "fronted") return `${lookups.getFriend(t.friendId)?.name ?? "A friend"} paid`;
-    return lookups.getAccount(t.accountId)?.name ?? "\u2014";
-  }
   /** Phone rows have one line for both: "Food · HDFC Bank". */
   function rowSubtext(t: Transaction): string {
-    return [categoryText(t), accountText(t)].filter((x) => x && x !== "\u2014").join(" \u00b7 ");
+    return [cellCategoryText(t, lookups), cellAccountText(t, lookups)].filter((x) => x && x !== "\u2014").join(" \u00b7 ");
   }
 
-  /** The category as its colour dot and name; transfers and settlements are neutral. */
-  function categoryPill(t: Transaction) {
-    const name = categoryText(t);
-    if (name === "\u2014") return <span className="text-ink-faint">{name}</span>;
-    const color = t.categoryId ? lookups.getCategory(t.categoryId)?.color : undefined;
-    const valid = !!color && /^#[0-9a-f]{6}$/i.test(color);
-    return (
-      <span className="inline-flex items-center gap-2">
-        <span aria-hidden className="h-2 w-2 flex-none rounded-full" style={{ background: valid ? color : "var(--color-ink-faint)" }} />
-        {name}
-      </span>
-    );
+  // The column layout (which columns, their order and widths) is saved per screen. Phones keep their list.
+  const columns = usePersistedState(columnsKey(viewKey), COLUMN_LAYOUT);
+  const layout = columns.value;
+  const available = useMemo(() => availableColumnIds(viewKey), [viewKey]);
+  const visible = visibleColumns(layout, available);
+  const headSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  function onHeaderDragEnd({ active, over }: DragEndEvent) {
+    if (!over || active.id === over.id) return;
+    setLayout(moveShown(layout, available, active.id as ColumnId, visible.findIndex((c) => c.id === over.id)));
   }
+  const thRefs = useRef(new Map<ColumnId, HTMLTableCellElement>());
+  /** Widths while a column is being dragged; saved when the drag ends. */
+  const [liveWidths, setLiveWidths] = useState<Partial<Record<ColumnId, number>> | null>(null);
+  const liveWidthsRef = useRef<Partial<Record<ColumnId, number>> | null>(null);
+  const sized = isSized(layout) || liveWidths !== null;
+  const widthOf = (id: ColumnId) => liveWidths?.[id] ?? layout.widths[id] ?? columnDef(id).defaultWidth;
+  const colCount = visible.length + (sized ? 1 : 0);
 
-  const colCount = 7;
-  const sortHead = (label: string, key: SortKey, align?: "right") => (
-    <SortTh label={label} active={sortKey === key} dir={sortDir} onClick={() => toggleSort(key)} align={align} />
-  );
+  /** The width a column has on screen right now (its standard width where it cannot be measured). */
+  function renderedWidth(id: ColumnId): number {
+    const measured = thRefs.current.get(id)?.getBoundingClientRect().width ?? 0;
+    return measured > 0 ? measured : widthOf(id);
+  }
+  /** The first resize freezes every column at the width it has now, so nothing jumps; later ones start from the saved widths. */
+  function beginResize() {
+    const base: Partial<Record<ColumnId, number>> = {};
+    for (const c of visible) {
+      base[c.id] = isSized(layout) ? widthOf(c.id) : clampWidth(c.id, renderedWidth(c.id));
+    }
+    liveWidthsRef.current = base;
+    setLiveWidths(base);
+  }
+  function resizeTo(id: ColumnId, width: number) {
+    const next = { ...(liveWidthsRef.current ?? {}), [id]: clampWidth(id, width) };
+    liveWidthsRef.current = next;
+    setLiveWidths(next);
+  }
+  /** Saves the widths of the drag in progress (plus any explicit change) and returns the table to the saved layout. */
+  function commitResize(extra?: Partial<Record<ColumnId, number>>) {
+    columns.set({ ...layout, widths: { ...layout.widths, ...(liveWidthsRef.current ?? {}), ...(extra ?? {}) } });
+    liveWidthsRef.current = null;
+    setLiveWidths(null);
+  }
+  const setLayout = (next: ColumnLayout) => columns.set(next);
+
 
   return (
     <div>
@@ -247,6 +360,7 @@ function TransactionTableInner({
 
         <ControlStrip className="order-last w-full sm:order-none sm:w-auto">
           <StripSearch value={filters.search} onChange={(v) => updateFilter("search", v)} placeholder="Search description or memo" />
+          {restoredNote && <StripRestored summary={rangeLabel(filters.range) ?? ""} skipped={skipped} onReset={resetView} />}
           <StripDate value={filters.range} onChange={(r) => updateFilter("range", r)} />
           <StripFilters count={filterCount} resultCount={query.data ? total : undefined} onReset={resetFilters}>
             {showTypeFilter && (
@@ -321,11 +435,13 @@ function TransactionTableInner({
             value={groupBy}
             options={GROUP_OPTIONS}
             onChange={(v) => {
-              setGroupBy(v as "none" | TransactionGroupBy);
+              userChanged();
+              setGroupBy(v as GroupChoice);
               setCollapsed(new Set());
               setPage(1);
             }}
           />
+          {!isPhone && <ColumnsMenu layout={layout} available={available} onChange={setLayout} onReset={columns.reset} />}
         </ControlStrip>
 
         <Button onClick={() => setAddOpen(true)}>
@@ -340,7 +456,7 @@ function TransactionTableInner({
       )}
 
       <div className="overflow-hidden rounded-2xl border border-line bg-paper-raised">
-        {query.isLoading ? (
+        {query.isLoading || !verified ? (
           <SkeletonRows count={5} className="p-5" />
         ) : query.isError ? (
           <div className="p-5">
@@ -365,17 +481,48 @@ function TransactionTableInner({
           <>
             {!isPhone && (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-176 border-collapse text-[13.3px]">
+              <table
+                className={cn("w-full border-collapse text-[13.3px]", sized && "table-fixed")}
+                style={sized ? undefined : { minWidth: Math.max(704, visible.reduce((sum, c) => sum + c.minWidth, 0)) }}
+              >
+                {sized && (
+                  <colgroup>
+                    {visible.map((c) => (
+                      <col key={c.id} style={{ width: widthOf(c.id) }} />
+                    ))}
+                    <col />
+                  </colgroup>
+                )}
                 <thead>
+                  <DndContext sensors={headSensors} collisionDetection={closestCenter} modifiers={[keepLevel]} onDragEnd={onHeaderDragEnd}>
+                  <SortableContext items={visible.map((c) => c.id)} strategy={horizontalListSortingStrategy}>
                   <tr className="border-b border-line bg-paper-sunken">
-                    {sortHead("Date", "date")}
-                    {sortHead("Description", "description")}
-                    <Th>Type</Th>
-                    {sortHead("Category", "category")}
-                    {sortHead("Account", "account")}
-                    <Th>Tags</Th>
-                    {sortHead("Amount", "amount", "right")}
+                    {visible.map((c, i) => {
+                      const resizer = (
+                        <ResizeHandle
+                          label={c.label}
+                          quiet={i === visible.length - 1}
+                          width={() => renderedWidth(c.id)}
+                          begin={beginResize}
+                          onChange={(w) => resizeTo(c.id, w)}
+                          onCommit={() => commitResize()}
+                          onReset={() => isSized(layout) && commitResize({ [c.id]: c.defaultWidth })}
+                        />
+                      );
+                      const ref = (el: HTMLTableCellElement | null) => {
+                        if (el) thRefs.current.set(c.id, el);
+                        else thRefs.current.delete(c.id);
+                      };
+                      return c.sortKey ? (
+                        <SortTh key={c.id} id={c.id} minWidth={c.minWidth} thRef={ref} resizer={resizer} label={c.label} active={sortKey === c.sortKey} dir={sortDir} onClick={() => toggleSort(c.sortKey as SortKey)} align={c.align} />
+                      ) : (
+                        <Th key={c.id} id={c.id} minWidth={c.minWidth} thRef={ref} resizer={resizer} align={c.align} label={c.label} />
+                      );
+                    })}
+                    {sized && <th aria-hidden className="p-0" />}
                   </tr>
+                  </SortableContext>
+                  </DndContext>
                 </thead>
                 <tbody>
                   {pageRows.map((t, i) => {
@@ -403,28 +550,12 @@ function TransactionTableInner({
                         )}
                         {!folded && (
                           <tr onClick={() => setSelectedTxn(t)} className="cursor-pointer border-b border-line last:border-b-0 hover:bg-paper-sunken">
-                            <td className="whitespace-nowrap px-4 py-3 text-ink-soft">{formatDate(t.date)}</td>
-                            <td className="max-w-80 px-4 py-3">
-                              <div className="font-semibold">{t.description}</div>
-                              {t.memo && <div title={t.memo} className="truncate text-[12px] text-ink-soft">{t.memo.split(/\r?\n/)[0]}</div>}
-                            </td>
-                            <td className="px-4 py-3"><TxnBadge txn={t} /></td>
-                            <td className="px-4 py-3">{categoryPill(t)}</td>
-                            <td className="px-4 py-3 text-ink-soft">{accountText(t)}</td>
-                            <td className="px-4 py-3">
-                              {t.tags.length > 0 ? (
-                                <div className="flex flex-wrap gap-1" aria-label="Tags">
-                                  {t.tags.map((tag) => (
-                                    <span key={tag} className="rounded-full bg-paper-sunken px-2 py-px text-[11.5px] text-ink-soft">{tag}</span>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="text-ink-faint">{"—"}</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              <TxnAmount txn={t} />
-                            </td>
+                            {visible.map((c) => (
+                              <td key={c.id} className={cn("px-4 py-3", c.align === "right" && "text-right", sized && "overflow-hidden", !sized && c.id === "description" && "max-w-80")}>
+                                {renderCell(c.id, t, { lookups, fixed: sized, showsNotes: visible.some((v) => v.id === "notes") })}
+                              </td>
+                            ))}
+                            {sized && <td aria-hidden className="p-0" />}
                           </tr>
                         )}
                       </Fragment>
@@ -499,23 +630,130 @@ function TransactionTableInner({
   );
 }
 
-/** A header cell that sorts the table: a faint up-down mark when idle, an arrow for the active column. */
-function SortTh({ label, active, dir, onClick, align }: { label: string; active: boolean; dir: "asc" | "desc"; onClick: () => void; align?: "right" }) {
-  const Icon = !active ? ArrowUpDown : dir === "asc" ? ArrowUp : ArrowDown;
+const headCell = "relative h-[42px] whitespace-nowrap px-4 py-0 text-[12px] font-semibold";
+
+/** Keeps a dragged header level with the row: it only moves sideways. */
+const keepLevel = ({ transform }: { transform: { x: number; y: number; scaleX: number; scaleY: number } }) => ({ ...transform, y: 0 });
+
+interface HeadProps {
+  id: ColumnId;
+  label: string;
+  minWidth?: number;
+  align?: "right";
+  thRef?: (el: HTMLTableCellElement | null) => void;
+  resizer?: React.ReactNode;
+}
+
+/** A header cell the user can drag sideways over the others to move its column. */
+function DragTh({ id, label, minWidth, align, thRef, resizer, sort, className, children }: HeadProps & { sort?: "ascending" | "descending" | "none"; className?: string; children: React.ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
-    <th aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"} className={cn("whitespace-nowrap px-4 py-0 text-[12px] font-semibold", align === "right" ? "text-right" : "text-left")}>
-      <button
-        type="button"
-        onClick={onClick}
-        className={cn("inline-flex h-[42px] items-center gap-1.5 hover:text-ink", active ? "text-ink" : "text-ink-soft", align === "right" && "flex-row-reverse")}
-      >
-        {label}
-        <Icon size={12} aria-hidden strokeWidth={active ? 2.6 : 2.2} className={active ? "text-ink" : "text-ink-faint/70"} />
-      </button>
+    <th
+      ref={(el) => {
+        setNodeRef(el);
+        thRef?.(el);
+      }}
+      style={{ minWidth, transform: CSS.Translate.toString(transform), transition }}
+      aria-label={label}
+      aria-sort={sort}
+      {...attributes}
+      {...listeners}
+      role="columnheader"
+      tabIndex={-1}
+      aria-roledescription="draggable column header"
+      className={cn(headCell, className, align === "right" ? "text-right" : "text-left", isDragging && "z-20 cursor-grabbing bg-paper-raised shadow-md")}
+    >
+      {children}
+      {resizer}
     </th>
   );
 }
 
-function Th({ children }: { children: React.ReactNode }) {
-  return <th className="h-[42px] whitespace-nowrap px-4 text-left text-[12px] font-semibold text-ink-soft">{children}</th>;
+/** A header cell that sorts the table: a faint up-down mark when idle, an arrow for the active column. */
+function SortTh({ label, active, dir, onClick, align, ...rest }: HeadProps & { active: boolean; dir: "asc" | "desc"; onClick: () => void }) {
+  const Icon = !active ? ArrowUpDown : dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <DragTh {...rest} label={label} align={align} sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button
+        type="button"
+        onClick={onClick}
+        className={cn("inline-flex h-[42px] max-w-full items-center gap-1.5 hover:text-ink", active ? "text-ink" : "text-ink-soft", align === "right" && "flex-row-reverse")}
+      >
+        <span className="truncate">{label}</span>
+        <Icon size={12} aria-hidden strokeWidth={active ? 2.6 : 2.2} className={cn("flex-none", active ? "text-ink" : "text-ink-faint/70")} />
+      </button>
+    </DragTh>
+  );
+}
+
+function Th({ label, ...rest }: HeadProps) {
+  return (
+    <DragTh {...rest} label={label} className="text-ink-soft">
+      <span className="block truncate">{label}</span>
+    </DragTh>
+  );
+}
+
+/**
+ * The grip on a header's right edge. Drag it, or focus it and use the arrow keys (Shift for bigger steps);
+ * double-click puts the column back to its standard width.
+ */
+function ResizeHandle({ label, quiet, width, begin, onChange, onCommit, onReset }: {
+  label: string;
+  /** The last column has nothing after it, so its divider only shows on hover. */
+  quiet?: boolean;
+  width: () => number;
+  begin: () => void;
+  onChange: (width: number) => void;
+  onCommit: () => void;
+  onReset: () => void;
+}) {
+  function onPointerDown(e: ReactPointerEvent<HTMLSpanElement>) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startWidth = width();
+    begin();
+    const target = e.currentTarget;
+    target.setPointerCapture(e.pointerId);
+    let latest = startWidth;
+    const move = (ev: PointerEvent) => {
+      latest = startWidth + ev.clientX - startX;
+      onChange(latest);
+    };
+    const up = () => {
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", up);
+      target.removeEventListener("pointercancel", up);
+      onCommit();
+    };
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", up);
+    target.addEventListener("pointercancel", up);
+  }
+  function onKeyDown(e: ReactKeyboardEvent<HTMLSpanElement>) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const step = (e.shiftKey ? 40 : 10) * (e.key === "ArrowLeft" ? -1 : 1);
+    const next = width() + step;
+    begin();
+    onChange(next);
+    onCommit();
+  }
+  return (
+    <span
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`Resize ${label} column`}
+      tabIndex={0}
+      onPointerDown={onPointerDown}
+      onKeyDown={onKeyDown}
+      onDoubleClick={onReset}
+      onClick={(e) => e.stopPropagation()}
+      className="group absolute right-0 top-0 z-10 flex h-full w-3 cursor-col-resize touch-none select-none justify-center focus-visible:outline-none"
+    >
+      <span aria-hidden className={cn("my-auto h-4 w-px bg-line-strong/70 transition-all group-hover:my-0 group-hover:h-full group-hover:bg-line-strong group-focus-visible:bg-accent group-active:bg-accent", quiet && "bg-transparent")} />
+    </span>
+  );
 }

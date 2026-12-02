@@ -32,7 +32,7 @@ export function LoginPage() {
     try {
       await login(email, password);
       toast.show("Welcome back!", { variant: "success" });
-      navigate("/dashboard");
+      navigate("/");
     } catch (e) {
       const state = accountStateCode(e);
       if (state) setAccountState(state);
@@ -47,7 +47,7 @@ export function LoginPage() {
     setLoading(true);
     try {
       await demoLogin();
-      navigate("/dashboard");
+      navigate("/");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't open the demo.");
     } finally {

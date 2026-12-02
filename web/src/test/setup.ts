@@ -10,3 +10,10 @@ class ResizeObserverStub {
 window.HTMLElement.prototype.scrollIntoView = () => {}
 window.HTMLElement.prototype.hasPointerCapture = () => false
 window.HTMLElement.prototype.releasePointerCapture = () => {}
+
+// Saved view state lives in a module-level store; every test starts with nothing remembered.
+import { afterEach } from 'vitest'
+import { usePreferenceStore } from '@/lib/preferences/store'
+afterEach(() => {
+  usePreferenceStore.setState({ userId: null, ready: false, hasCache: false, entries: {}, pending: {} })
+})

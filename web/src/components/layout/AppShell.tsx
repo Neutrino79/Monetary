@@ -11,6 +11,7 @@ import { useBranding } from "@/hooks/queries";
 import { useScrollingDown } from "@/hooks/useScrollingDown";
 import { isAdminPath } from "@/config/nav";
 import { cn } from "@/lib/utils/cn";
+import { useRecordLastVisited } from "@/lib/preferences/navigation";
 
 export function AppShell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -20,6 +21,7 @@ export function AppShell() {
   const demo = useBranding().demo;
   const admin = isAdminPath(useLocation().pathname);
   const scrollingDown = useScrollingDown();
+  useRecordLastVisited();
 
   return (
     <div data-theme={theme} className="min-h-screen bg-paper text-ink">
