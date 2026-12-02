@@ -211,6 +211,15 @@ describe('the Preferences card in Settings', () => {
     expect(Object.keys(usePreferenceStore.getState().entries)).toEqual(['view.income'])
   })
 
+  it('resets a saved table layout apart from the list\'s filters', async () => {
+    const user = userEvent.setup()
+    usePreferenceStore.setState({ entries: { 'view.income': { v: 1, data: {} }, 'cols.income': { v: 1, data: {} } } })
+    render(wrap(<PreferencesCard />))
+    await user.click(screen.getByRole('button', { name: 'Reset Income layout' }))
+    expect(Object.keys(usePreferenceStore.getState().entries)).toEqual(['view.income'])
+    expect(screen.getByRole('button', { name: 'Reset Income layout' })).toBeDisabled()
+  })
+
   it('resets everything after a confirmation', async () => {
     const user = userEvent.setup()
     usePreferenceStore.setState({ entries: { 'view.transactions': { v: 1, data: {} }, 'ui.landing': { v: 1, data: { landing: 'last' } } } })

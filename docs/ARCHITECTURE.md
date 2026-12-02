@@ -501,6 +501,16 @@ falls back to the current month), a link such as `?category=` always wins over t
 overwrites it, and search text, forms, tokens and passwords are never saved. The last theme is also kept per
 device (`emx_device`) only for the sign-in screen.
 
+Each transaction list also saves its table layout under its own key (`cols.transactions`, `cols.income`, ...):
+which columns are shown, their order and, once the user has dragged a column edge, their widths. The columns
+come from one registry (`web/src/components/domain/transactionColumns.ts`; only columns that mean something to
+the person, no ids or audit timestamps) and every cell is drawn by `TransactionCells.tsx`, which answers for every
+transaction type (a dash where a column does not apply). A saved layout is validated like any other value:
+unknown columns are dropped, a column added later is placed after its predecessor (hidden unless shown by
+default) and Description and Amount can never be hidden. Without saved widths the table sizes itself; with them
+it uses fixed widths and scrolls sideways inside its card. Sorting stays on the server, so only Date,
+Description, Category, Account and Amount sort. Phones keep their list and ignore the layout.
+
 ## 9. API authentication
 
 The owner is bootstrapped through `POST /api/v0.5/setup/init`. Subsequent API

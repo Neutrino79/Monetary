@@ -10,6 +10,17 @@ import { usePersistedState } from "@/lib/preferences/usePersistedState";
 import { usePreferenceStore } from "@/lib/preferences/store";
 import { LANDING_KEY, LANDING_OPTIONS, LANDING_SPEC, type Landing } from "@/lib/preferences/navigation";
 import { PAGE_SIZES, PAGE_SIZE_SPEC, TRANSACTION_VIEW_KEYS } from "@/components/domain/transactionView";
+import { columnsKey } from "@/components/domain/transactionColumns";
+
+const LIST_SCREENS = [
+  { label: "Transactions", view: TRANSACTION_VIEW_KEYS.transactions },
+  { label: "Income", view: TRANSACTION_VIEW_KEYS.income },
+  { label: "Expenses", view: TRANSACTION_VIEW_KEYS.expenses },
+  { label: "Transfers", view: TRANSACTION_VIEW_KEYS.transfers },
+  { label: "Shared", view: TRANSACTION_VIEW_KEYS.shared },
+];
+/** Each list's table layout (columns, order, widths) is saved apart from its filters. */
+const SAVED_LAYOUTS: { label: string; keys: string[] }[] = LIST_SCREENS.map(({ label, view }) => ({ label, keys: [columnsKey(view)] }));
 
 const SAVED_VIEWS: { label: string; keys: string[] }[] = [
   { label: "Transactions", keys: [TRANSACTION_VIEW_KEYS.transactions] },
@@ -29,6 +40,11 @@ export function PreferencesCard() {
   const [confirmAll, setConfirmAll] = useState(false);
 
   const hasAnything = Object.keys(entries).length > 0;
+
+  function reset(label: string, keys: string[], noun: string) {
+    keys.forEach((k) => usePreferenceStore.getState().remove(k));
+    toast.show(`${label} ${noun} reset.`, { variant: "success" });
+  }
 
   async function resetAll() {
     setConfirmAll(false);
@@ -69,32 +85,8 @@ export function PreferencesCard() {
         </FormField>
       </div>
 
-      <div className="mt-5 text-[13px] font-semibold">Saved list views</div>
-      <ul className="mt-1 divide-y divide-line">
-        {SAVED_VIEWS.map(({ label, keys }) => {
-          const saved = keys.some((k) => entries[k]);
-          return (
-            <li key={label} className="flex items-center justify-between gap-3 py-2">
-              <div className="min-w-0">
-                <div className="text-[13.3px]">{label}</div>
-                <div className="text-[11.5px] text-ink-faint">{saved ? "Reopens as you left it" : "Nothing saved"}</div>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={`Reset ${label} view`}
-                disabled={!saved}
-                onClick={() => {
-                  keys.forEach((k) => usePreferenceStore.getState().remove(k));
-                  toast.show(`${label} view reset.`, { variant: "success" });
-                }}
-              >
-                <RotateCcw size={13} /> Reset
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
+      <SavedList title="Saved list views" noun="view" rows={SAVED_VIEWS} entries={entries} onReset={reset} savedText="Reopens as you left it" />
+      <SavedList title="Saved table layouts" noun="layout" rows={SAVED_LAYOUTS} entries={entries} onReset={reset} savedText="Your columns, order and widths" />
 
       <div className="mt-4">
         <Button variant="secondary" disabled={!hasAnything} onClick={() => setConfirmAll(true)}>
@@ -110,5 +102,36 @@ export function PreferencesCard() {
         onConfirm={() => void resetAll()}
       />
     </Card>
+  );
+}
+
+function SavedList({ title, noun, rows, entries, onReset, savedText }: {
+  title: string;
+  noun: string;
+  rows: { label: string; keys: string[] }[];
+  entries: Record<string, unknown>;
+  onReset: (label: string, keys: string[], noun: string) => void;
+  savedText: string;
+}) {
+  return (
+    <>
+      <div className="mt-5 text-[13px] font-semibold">{title}</div>
+      <ul className="mt-1 divide-y divide-line">
+        {rows.map(({ label, keys }) => {
+          const saved = keys.some((k) => entries[k]);
+          return (
+            <li key={label} className="flex items-center justify-between gap-3 py-2">
+              <div className="min-w-0">
+                <div className="text-[13.3px]">{label}</div>
+                <div className="text-[11.5px] text-ink-faint">{saved ? savedText : "Nothing saved"}</div>
+              </div>
+              <Button variant="ghost" size="sm" aria-label={`Reset ${label} ${noun}`} disabled={!saved} onClick={() => onReset(label, keys, noun)}>
+                <RotateCcw size={13} /> Reset
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Plus, RotateCcw, Search } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import type { Transaction, TransactionType } from "@/types";
@@ -13,9 +13,22 @@ import { Select } from "@/components/ui/form";
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/primitives";
 import { ControlStrip, FilterField, StripDate, StripFilters, StripGroup, StripSearch, type GroupOption } from "@/components/list/ControlStrip";
 import { TxnBadge, TxnAmount } from "./chips";
+import { ColumnsMenu } from "@/components/list/ColumnsMenu";
 import { cn } from "@/lib/utils/cn";
 import { usePersistedState } from "@/lib/preferences/usePersistedState";
 import { TransactionForm } from "./TransactionForm";
+import { renderCell } from "./TransactionCells";
+import { accountText as cellAccountText, categoryText as cellCategoryText } from "./transactionCellText";
+import {
+  COLUMN_LAYOUT,
+  clampWidth,
+  columnDef,
+  columnsKey,
+  isSized,
+  visibleColumns,
+  type ColumnId,
+  type ColumnLayout,
+} from "./transactionColumns";
 import {
   PAGE_SIZE_SPEC,
   TRANSACTION_VIEW,
@@ -283,39 +296,50 @@ function TransactionTableInner({
     return fallback;
   }
 
-  function categoryText(t: Transaction): string {
-    if (t.type === "transfer") return "Transfer";
-    if (t.type === "settlement") return "Settlement";
-    return t.categoryId ? lookups.getCategory(t.categoryId)?.name ?? "\u2014" : "\u2014";
-  }
-  function accountText(t: Transaction): string {
-    if (t.type === "transfer") return `${lookups.getAccount(t.accountId)?.name} \u2192 ${lookups.getAccount(t.toAccountId)?.name}`;
-    if (t.type === "fronted") return `${lookups.getFriend(t.friendId)?.name ?? "A friend"} paid`;
-    return lookups.getAccount(t.accountId)?.name ?? "\u2014";
-  }
   /** Phone rows have one line for both: "Food · HDFC Bank". */
   function rowSubtext(t: Transaction): string {
-    return [categoryText(t), accountText(t)].filter((x) => x && x !== "\u2014").join(" \u00b7 ");
+    return [cellCategoryText(t, lookups), cellAccountText(t, lookups)].filter((x) => x && x !== "\u2014").join(" \u00b7 ");
   }
 
-  /** The category as its colour dot and name; transfers and settlements are neutral. */
-  function categoryPill(t: Transaction) {
-    const name = categoryText(t);
-    if (name === "\u2014") return <span className="text-ink-faint">{name}</span>;
-    const color = t.categoryId ? lookups.getCategory(t.categoryId)?.color : undefined;
-    const valid = !!color && /^#[0-9a-f]{6}$/i.test(color);
-    return (
-      <span className="inline-flex items-center gap-2">
-        <span aria-hidden className="h-2 w-2 flex-none rounded-full" style={{ background: valid ? color : "var(--color-ink-faint)" }} />
-        {name}
-      </span>
-    );
-  }
+  // The column layout (which columns, their order and widths) is saved per screen. Phones keep their list.
+  const columns = usePersistedState(columnsKey(viewKey), COLUMN_LAYOUT);
+  const layout = columns.value;
+  const visible = visibleColumns(layout);
+  const thRefs = useRef(new Map<ColumnId, HTMLTableCellElement>());
+  /** Widths while a column is being dragged; saved when the drag ends. */
+  const [liveWidths, setLiveWidths] = useState<Partial<Record<ColumnId, number>> | null>(null);
+  const liveWidthsRef = useRef<Partial<Record<ColumnId, number>> | null>(null);
+  const sized = isSized(layout) || liveWidths !== null;
+  const widthOf = (id: ColumnId) => liveWidths?.[id] ?? layout.widths[id] ?? columnDef(id).defaultWidth;
+  const colCount = visible.length + (sized ? 1 : 0);
 
-  const colCount = 7;
-  const sortHead = (label: string, key: SortKey, align?: "right") => (
-    <SortTh label={label} active={sortKey === key} dir={sortDir} onClick={() => toggleSort(key)} align={align} />
-  );
+  /** The width a column has on screen right now (its standard width where it cannot be measured). */
+  function renderedWidth(id: ColumnId): number {
+    const measured = thRefs.current.get(id)?.getBoundingClientRect().width ?? 0;
+    return measured > 0 ? measured : widthOf(id);
+  }
+  /** The first resize freezes every column at the width it has now, so nothing jumps; later ones start from the saved widths. */
+  function beginResize() {
+    const base: Partial<Record<ColumnId, number>> = {};
+    for (const c of visible) {
+      base[c.id] = isSized(layout) ? widthOf(c.id) : clampWidth(c.id, renderedWidth(c.id));
+    }
+    liveWidthsRef.current = base;
+    setLiveWidths(base);
+  }
+  function resizeTo(id: ColumnId, width: number) {
+    const next = { ...(liveWidthsRef.current ?? {}), [id]: clampWidth(id, width) };
+    liveWidthsRef.current = next;
+    setLiveWidths(next);
+  }
+  /** Saves the widths of the drag in progress (plus any explicit change) and returns the table to the saved layout. */
+  function commitResize(extra?: Partial<Record<ColumnId, number>>) {
+    columns.set({ ...layout, widths: { ...layout.widths, ...(liveWidthsRef.current ?? {}), ...(extra ?? {}) } });
+    liveWidthsRef.current = null;
+    setLiveWidths(null);
+  }
+  const setLayout = (next: ColumnLayout) => columns.set(next);
+
 
   return (
     <div>
@@ -405,6 +429,7 @@ function TransactionTableInner({
               setPage(1);
             }}
           />
+          {!isPhone && <ColumnsMenu layout={layout} onChange={setLayout} onReset={columns.reset} />}
         </ControlStrip>
 
         <Button onClick={() => setAddOpen(true)}>
@@ -456,16 +481,42 @@ function TransactionTableInner({
           <>
             {!isPhone && (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-176 border-collapse text-[13.3px]">
+              <table
+                className={cn("w-full border-collapse text-[13.3px]", sized && "table-fixed")}
+                style={sized ? undefined : { minWidth: Math.max(704, visible.reduce((sum, c) => sum + c.minWidth, 0)) }}
+              >
+                {sized && (
+                  <colgroup>
+                    {visible.map((c) => (
+                      <col key={c.id} style={{ width: widthOf(c.id) }} />
+                    ))}
+                    <col />
+                  </colgroup>
+                )}
                 <thead>
                   <tr className="border-b border-line bg-paper-sunken">
-                    {sortHead("Date", "date")}
-                    {sortHead("Description", "description")}
-                    <Th>Type</Th>
-                    {sortHead("Category", "category")}
-                    {sortHead("Account", "account")}
-                    <Th>Tags</Th>
-                    {sortHead("Amount", "amount", "right")}
+                    {visible.map((c) => {
+                      const resizer = (
+                        <ResizeHandle
+                          label={c.label}
+                          width={() => renderedWidth(c.id)}
+                          begin={beginResize}
+                          onChange={(w) => resizeTo(c.id, w)}
+                          onCommit={() => commitResize()}
+                          onReset={() => isSized(layout) && commitResize({ [c.id]: c.defaultWidth })}
+                        />
+                      );
+                      const ref = (el: HTMLTableCellElement | null) => {
+                        if (el) thRefs.current.set(c.id, el);
+                        else thRefs.current.delete(c.id);
+                      };
+                      return c.sortKey ? (
+                        <SortTh key={c.id} minWidth={c.minWidth} thRef={ref} resizer={resizer} label={c.label} active={sortKey === c.sortKey} dir={sortDir} onClick={() => toggleSort(c.sortKey as SortKey)} align={c.align} />
+                      ) : (
+                        <Th key={c.id} minWidth={c.minWidth} thRef={ref} resizer={resizer} align={c.align} label={c.label} />
+                      );
+                    })}
+                    {sized && <th aria-hidden className="p-0" />}
                   </tr>
                 </thead>
                 <tbody>
@@ -494,28 +545,12 @@ function TransactionTableInner({
                         )}
                         {!folded && (
                           <tr onClick={() => setSelectedTxn(t)} className="cursor-pointer border-b border-line last:border-b-0 hover:bg-paper-sunken">
-                            <td className="whitespace-nowrap px-4 py-3 text-ink-soft">{formatDate(t.date)}</td>
-                            <td className="max-w-80 px-4 py-3">
-                              <div className="font-semibold">{t.description}</div>
-                              {t.memo && <div title={t.memo} className="truncate text-[12px] text-ink-soft">{t.memo.split(/\r?\n/)[0]}</div>}
-                            </td>
-                            <td className="px-4 py-3"><TxnBadge txn={t} /></td>
-                            <td className="px-4 py-3">{categoryPill(t)}</td>
-                            <td className="px-4 py-3 text-ink-soft">{accountText(t)}</td>
-                            <td className="px-4 py-3">
-                              {t.tags.length > 0 ? (
-                                <div className="flex flex-wrap gap-1" aria-label="Tags">
-                                  {t.tags.map((tag) => (
-                                    <span key={tag} className="rounded-full bg-paper-sunken px-2 py-px text-[11.5px] text-ink-soft">{tag}</span>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="text-ink-faint">{"—"}</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              <TxnAmount txn={t} />
-                            </td>
+                            {visible.map((c) => (
+                              <td key={c.id} className={cn("px-4 py-3", c.align === "right" && "text-right", sized && "overflow-hidden", !sized && c.id === "description" && "max-w-80")}>
+                                {renderCell(c.id, t, { lookups, fixed: sized, showsNotes: visible.some((v) => v.id === "notes") })}
+                              </td>
+                            ))}
+                            {sized && <td aria-hidden className="p-0" />}
                           </tr>
                         )}
                       </Fragment>
@@ -590,23 +625,93 @@ function TransactionTableInner({
   );
 }
 
+const headCell = "relative h-[42px] whitespace-nowrap px-4 py-0 text-[12px] font-semibold";
+
 /** A header cell that sorts the table: a faint up-down mark when idle, an arrow for the active column. */
-function SortTh({ label, active, dir, onClick, align }: { label: string; active: boolean; dir: "asc" | "desc"; onClick: () => void; align?: "right" }) {
+function SortTh({ label, active, dir, onClick, align, thRef, resizer, minWidth }: { minWidth?: number; label: string; active: boolean; dir: "asc" | "desc"; onClick: () => void; align?: "right"; thRef?: (el: HTMLTableCellElement | null) => void; resizer?: React.ReactNode }) {
   const Icon = !active ? ArrowUpDown : dir === "asc" ? ArrowUp : ArrowDown;
   return (
-    <th aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"} className={cn("whitespace-nowrap px-4 py-0 text-[12px] font-semibold", align === "right" ? "text-right" : "text-left")}>
+    <th ref={thRef} style={{ minWidth }} aria-label={label} aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"} className={cn(headCell, align === "right" ? "text-right" : "text-left")}>
       <button
         type="button"
         onClick={onClick}
-        className={cn("inline-flex h-[42px] items-center gap-1.5 hover:text-ink", active ? "text-ink" : "text-ink-soft", align === "right" && "flex-row-reverse")}
+        className={cn("inline-flex h-[42px] max-w-full items-center gap-1.5 hover:text-ink", active ? "text-ink" : "text-ink-soft", align === "right" && "flex-row-reverse")}
       >
-        {label}
-        <Icon size={12} aria-hidden strokeWidth={active ? 2.6 : 2.2} className={active ? "text-ink" : "text-ink-faint/70"} />
+        <span className="truncate">{label}</span>
+        <Icon size={12} aria-hidden strokeWidth={active ? 2.6 : 2.2} className={cn("flex-none", active ? "text-ink" : "text-ink-faint/70")} />
       </button>
+      {resizer}
     </th>
   );
 }
 
-function Th({ children }: { children: React.ReactNode }) {
-  return <th className="h-[42px] whitespace-nowrap px-4 text-left text-[12px] font-semibold text-ink-soft">{children}</th>;
+function Th({ label, align, thRef, resizer, minWidth }: { minWidth?: number; label: string; align?: "right"; thRef?: (el: HTMLTableCellElement | null) => void; resizer?: React.ReactNode }) {
+  return (
+    <th ref={thRef} style={{ minWidth }} aria-label={label} className={cn(headCell, "text-ink-soft", align === "right" ? "text-right" : "text-left")}>
+      <span className="block truncate">{label}</span>
+      {resizer}
+    </th>
+  );
+}
+
+/**
+ * The grip on a header's right edge. Drag it, or focus it and use the arrow keys (Shift for bigger steps);
+ * double-click puts the column back to its standard width.
+ */
+function ResizeHandle({ label, width, begin, onChange, onCommit, onReset }: {
+  label: string;
+  width: () => number;
+  begin: () => void;
+  onChange: (width: number) => void;
+  onCommit: () => void;
+  onReset: () => void;
+}) {
+  function onPointerDown(e: ReactPointerEvent<HTMLSpanElement>) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startWidth = width();
+    begin();
+    const target = e.currentTarget;
+    target.setPointerCapture(e.pointerId);
+    let latest = startWidth;
+    const move = (ev: PointerEvent) => {
+      latest = startWidth + ev.clientX - startX;
+      onChange(latest);
+    };
+    const up = () => {
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", up);
+      target.removeEventListener("pointercancel", up);
+      onCommit();
+    };
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", up);
+    target.addEventListener("pointercancel", up);
+  }
+  function onKeyDown(e: ReactKeyboardEvent<HTMLSpanElement>) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const step = (e.shiftKey ? 40 : 10) * (e.key === "ArrowLeft" ? -1 : 1);
+    const next = width() + step;
+    begin();
+    onChange(next);
+    onCommit();
+  }
+  return (
+    <span
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`Resize ${label} column`}
+      tabIndex={0}
+      onPointerDown={onPointerDown}
+      onKeyDown={onKeyDown}
+      onDoubleClick={onReset}
+      onClick={(e) => e.stopPropagation()}
+      className="group absolute right-0 top-0 z-10 flex h-full w-3 cursor-col-resize touch-none select-none justify-center focus-visible:outline-none"
+    >
+      <span aria-hidden className="h-full w-px bg-line-strong/0 transition-colors group-hover:bg-line-strong group-focus-visible:bg-accent group-active:bg-accent" />
+    </span>
+  );
 }

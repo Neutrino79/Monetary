@@ -12,7 +12,7 @@ import { RangeCalendar } from "@/components/ui/RangeCalendar";
  * so a list's controls are always in the same place and never take more than one line.
  */
 
-const segment =
+export const segment =
   "flex items-center gap-2 px-3.5 text-[13.5px] font-medium text-ink transition-colors hover:bg-paper-sunken focus-visible:bg-paper-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring";
 
 export function ControlStrip({ children, className }: { children: ReactNode; className?: string }) {
