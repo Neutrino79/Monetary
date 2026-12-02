@@ -176,7 +176,9 @@
     -webkit-font-smoothing: antialiased;
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    overflow-x: hidden;
+    /* `clip`, not `hidden`: html already scrolls the page, and `hidden` here would make the body a second
+       scroller as tall as the window, so a long page scrolled twice and ended in blank space. */
+    overflow-x: clip;
     /* The body is what scrolls. Keep its width the same whether or not a page is long enough to scroll,
        so the layout never jumps sideways when you move between a short and a long page. */
     scrollbar-gutter: stable;
