@@ -67,9 +67,49 @@ export function SettingsPage() {
         <p className="mt-1 text-[13.5px] text-ink-soft">Your profile, ledger behavior, and how {appName} is configured.</p>
       </div>
 
-      {/* Two columns on a desktop: how the app looks and behaves on the left, your account, security and data on the right. */}
+      {/* Two columns on a desktop. Left: your account, devices and ledger mode. Right: how the app behaves, then every card you edit or manage. */}
       <div className="grid grid-cols-2 items-start gap-5 max-[900px]:grid-cols-1">
         <div className="flex min-w-0 flex-col gap-5">
+          {!isDemo && <AccountCard />}
+          {!isDemo && <SignedInDevicesCard />}
+          <Card>
+            <div className="mb-1 text-[14.5px] font-semibold">Ledger mode</div>
+            <p className="mb-4 text-[12.8px] text-ink-faint">Controls how edits and deletes to posted transactions are handled.</p>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                onClick={() => changeLedgerMode("DIRECT")}
+                className={`flex flex-col justify-start rounded-[10px] border p-3.5 text-left ${ledgerMode === "DIRECT" ? "border-ink bg-paper-sunken" : "border-line"}`}
+              >
+                <div className="text-[13.3px] font-semibold">DIRECT</div>
+                <div className="mt-1 text-[12px] text-ink-faint">Edits and deletes change the record in place. Simple, no trace left behind.</div>
+              </button>
+              <button
+                onClick={() => changeLedgerMode("STRICT")}
+                className={`flex flex-col justify-start rounded-[10px] border p-3.5 text-left ${ledgerMode === "STRICT" ? "border-ink bg-paper-sunken" : "border-line"}`}
+              >
+                <div className="text-[13.3px] font-semibold">STRICT</div>
+                <div className="mt-1 text-[12px] text-ink-faint">Edits and deletes post a reversal instead — the original always stays in history.</div>
+              </button>
+            </div>
+          </Card>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-5">
+          <PreferencesCard />
+
+          <Card>
+            <div className="mb-4 text-[14.5px] font-semibold">Appearance</div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[13.3px]">
+                {theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}
+                {theme === "dark" ? "Dark theme" : "Light theme"}
+              </div>
+              <Button variant="secondary" size="sm" onClick={toggleTheme}>
+                Switch to {theme === "dark" ? "light" : "dark"}
+              </Button>
+            </div>
+          </Card>
+
           <Card>
             <div className="mb-4 text-[14.5px] font-semibold">Profile</div>
             <div className="grid grid-cols-2 gap-4 max-[480px]:grid-cols-1">
@@ -99,48 +139,8 @@ export function SettingsPage() {
             </div>
           </Card>
 
-          <Card>
-            <div className="mb-4 text-[14.5px] font-semibold">Appearance</div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-[13.3px]">
-                {theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}
-                {theme === "dark" ? "Dark theme" : "Light theme"}
-              </div>
-              <Button variant="secondary" size="sm" onClick={toggleTheme}>
-                Switch to {theme === "dark" ? "light" : "dark"}
-              </Button>
-            </div>
-          </Card>
-
-          <PreferencesCard />
-
-          <Card>
-            <div className="mb-1 text-[14.5px] font-semibold">Ledger mode</div>
-            <p className="mb-4 text-[12.8px] text-ink-faint">Controls how edits and deletes to posted transactions are handled.</p>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                onClick={() => changeLedgerMode("DIRECT")}
-                className={`flex flex-col justify-start rounded-[10px] border p-3.5 text-left ${ledgerMode === "DIRECT" ? "border-ink bg-paper-sunken" : "border-line"}`}
-              >
-                <div className="text-[13.3px] font-semibold">DIRECT</div>
-                <div className="mt-1 text-[12px] text-ink-faint">Edits and deletes change the record in place. Simple, no trace left behind.</div>
-              </button>
-              <button
-                onClick={() => changeLedgerMode("STRICT")}
-                className={`flex flex-col justify-start rounded-[10px] border p-3.5 text-left ${ledgerMode === "STRICT" ? "border-ink bg-paper-sunken" : "border-line"}`}
-              >
-                <div className="text-[13.3px] font-semibold">STRICT</div>
-                <div className="mt-1 text-[12px] text-ink-faint">Edits and deletes post a reversal instead — the original always stays in history.</div>
-              </button>
-            </div>
-          </Card>
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-5">
           <ChangePasswordCard />
           {!isDemo && <SecurityQuestionCard />}
-          {!isDemo && <AccountCard />}
-          {!isDemo && <SignedInDevicesCard />}
           <ExportCard />
           <Card>
             <div className="mb-4 text-[14.5px] font-semibold">About this instance</div>
