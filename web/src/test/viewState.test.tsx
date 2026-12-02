@@ -75,7 +75,7 @@ describe('the saved transaction view', () => {
     const q = lastList().searchParams
     expect([q.get('dateFrom'), q.get('dateTo'), q.get('categoryId'), q.get('sort'), q.get('direction'), q.get('groupBy')])
       .toEqual(['2026-03-05', '2026-03-09', '7', 'amount', 'asc', 'category'])
-    expect(screen.getByRole('status')).toHaveTextContent('Filters restored · 5 Mar 2026 – 9 Mar 2026')
+    expect(screen.getByText('Filters restored · 5 Mar 2026 – 9 Mar 2026')).toBeInTheDocument() // announced; the toolbar shows only a small icon
   })
 
   it('says nothing when the saved view is just the defaults', async () => {
@@ -90,7 +90,8 @@ describe('the saved transaction view', () => {
     save({ ...defaultTransactionView(), range: { mode: 'all' }, categoryId: '7', sortKey: 'amount', groupBy: 'category' })
     renderTable()
     await screen.findByText('Coffee')
-    await user.click(screen.getByRole('button', { name: 'Reset' }))
+    await user.click(screen.getByRole('button', { name: 'Filters restored' }))
+    await user.click(await screen.findByRole('button', { name: 'Reset' }))
     await waitFor(() => expect(lastList().searchParams.get('categoryId')).toBeNull())
     expect(lastList().searchParams.get('sort')).toBe('date')
     expect(lastList().searchParams.get('dateFrom')).not.toBeNull() // the current month again
@@ -128,7 +129,7 @@ describe('the saved transaction view', () => {
     await screen.findByText('Coffee')
     expect(listCalls().every((u) => u.searchParams.get('categoryId') === null)).toBe(true) // never requested
     expect(lastList().searchParams.get('sort')).toBe('amount') // the rest of the view still applies
-    expect(screen.getByRole('status')).toHaveTextContent('no longer exist')
+    expect(screen.getByText(/no longer exist/, { selector: '[role="status"]' })).toBeInTheDocument()
   })
 
   it('ignores a corrupt saved view', async () => {

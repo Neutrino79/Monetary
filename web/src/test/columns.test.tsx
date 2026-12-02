@@ -10,7 +10,7 @@ import { TransactionTable } from '@/components/domain/TransactionTable'
 import { renderCell } from '@/components/domain/TransactionCells'
 import { billSummary, friendNames, ALL_TYPES } from '@/components/domain/transactionCellText'
 import {
-  COLUMNS, columnDef, columnsKey, defaultColumnLayout, isDefaultLayout, parseColumnLayout, visibleColumns, type ColumnId,
+  COLUMNS, availableColumnIds, columnDef, columnsKey, defaultColumnLayout, isDefaultLayout, menuGroups, moveShown, parseColumnLayout, visibleColumns, type ColumnId,
 } from '@/components/domain/transactionColumns'
 import { ToastProvider } from '@/components/ui/Toast'
 import { useAuthStore } from '@/store/authStore'
@@ -208,6 +208,46 @@ function renderTable() {
   )
 }
 
+describe('columns per screen', () => {
+  it('Income and Expenses leave out the shared-bill columns; Transfers also the category', () => {
+    const ids = (k: string) => availableColumnIds(k)
+    for (const k of ['view.income', 'view.expenses']) {
+      expect(ids(k)).not.toContain('friend'); expect(ids(k)).not.toContain('yourShare'); expect(ids(k)).not.toContain('billStatus'); expect(ids(k)).toContain('category')
+    }
+    expect(ids('view.transfers')).not.toContain('category')
+    expect(ids('view.transactions')).toHaveLength(COLUMNS.length)
+    expect(ids('view.shared')).toHaveLength(COLUMNS.length)
+  })
+
+  it('moving a shown column swaps it with the next shown one, whatever is hidden between', () => {
+    const layout = { ...defaultColumnLayout() } // hidden: friend, notes, yourShare, billStatus, currency
+    const all = availableColumnIds('view.transactions')
+    const moved = moveShown(layout, all, 'tags', 3) // before account
+    expect(visibleColumns(moved).map((c) => c.id)).toEqual(['date', 'description', 'type', 'tags', 'category', 'account', 'amount'])
+    expect(moved.order.filter((id) => layout.hidden.includes(id))).toEqual(layout.order.filter((id) => layout.hidden.includes(id))) // hidden keep their order
+    expect(moveShown(layout, all, 'date', 0)).toBe(layout)
+    expect(menuGroups(layout, all).off).toEqual(['friend', 'notes', 'yourShare', 'billStatus', 'currency'])
+  })
+
+  it('the Expenses screen does not offer Friend, Your share or Bill status in its menu', async () => {
+    const user = userEvent.setup()
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <MemoryRouter>
+            <TransactionTable viewKey="view.expenses" allowedTypes={['expense']} title="Expenses" description="d" />
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>,
+    )
+    await screen.findByText('A income')
+    await user.click(screen.getByRole('button', { name: 'Columns' }))
+    const list = await screen.findByRole('list', { name: 'Columns' })
+    const names = within(list).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))
+    expect(names).toEqual(['Date', 'Description', 'Type', 'Category', 'Account', 'Tags', 'Amount', 'Notes', 'Currency'])
+  })
+})
+
 describe('the table with a column layout', () => {
   it('shows today\'s columns until the user changes them', async () => {
     renderTable()
@@ -255,12 +295,28 @@ describe('the table with a column layout', () => {
     expect(layoutOf()!.hidden).toContain('category')
     expect(layoutOf()!.hidden).not.toContain('notes')
 
+    // ticked columns are listed first, in table order; unticked ones follow
+    const names = () => within(list).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))
+    expect(names()).toEqual(['Date', 'Description', 'Type', 'Account', 'Notes', 'Tags', 'Amount', 'Category', 'Friend', 'Your share', 'Bill status', 'Currency'])
+    expect(within(list).queryByRole('button', { name: 'Move Category up' })).not.toBeInTheDocument() // hidden ones are not moved
+
     await user.click(within(list).getByRole('button', { name: 'Move Amount up' }))
-    await waitFor(() => expect(layoutOf()!.order.indexOf('amount')).toBeLessThan(layoutOf()!.order.indexOf('currency'))) // past a hidden column, so nothing shifts on screen
+    await waitFor(() => expect(headers().slice(-2)).toEqual(['Amount', 'Tags'])) // always a visible change
     await user.click(within(list).getByRole('button', { name: 'Move Date down' }))
     await waitFor(() => expect(headers().slice(0, 2)).toEqual(['Description', 'Date']))
     expect(within(list).getByRole('button', { name: 'Move Date down' })).toBeEnabled()
     expect(within(list).getByRole('button', { name: 'Move Description up' })).toBeDisabled() // already first
+  })
+
+  it('every header can be dragged to reorder, and its sort button still sorts', async () => {
+    const user = userEvent.setup()
+    renderTable()
+    await screen.findByText('A income')
+    const th = screen.getByRole('columnheader', { name: 'Date' })
+    expect(th).toHaveAttribute('aria-roledescription', 'draggable column header')
+    await user.click(within(th).getByRole('button')) // a plain click is a sort, not a drag
+    expect(th).toHaveAttribute('aria-sort', 'ascending')
+    expect(layoutOf()).toBeUndefined()
   })
 
   it('the required columns cannot be hidden', async () => {

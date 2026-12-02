@@ -509,7 +509,11 @@ transaction type (a dash where a column does not apply). A saved layout is valid
 unknown columns are dropped, a column added later is placed after its predecessor (hidden unless shown by
 default) and Description and Amount can never be hidden. Without saved widths the table sizes itself; with them
 it uses fixed widths and scrolls sideways inside its card. Sorting stays on the server, so only Date,
-Description, Category, Account and Amount sort. Phones keep their list and ignore the layout.
+Description, Category, Account and Amount sort. Each screen offers its own set: Transactions and Shared all
+columns, Income and Expenses without the shared-bill ones (Friend, Your share, Bill status), Transfers also
+without Category; the saved layout still lists every column. In the Columns menu the shown columns come first,
+then the hidden ones; a header can also be dragged sideways to move its column. Phones keep their list and
+ignore the layout.
 
 ## 9. API authentication
 

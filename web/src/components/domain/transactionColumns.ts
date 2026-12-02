@@ -109,18 +109,58 @@ export const COLUMN_LAYOUT: PersistedSpec<ColumnLayout> = {
   parse: parseColumnLayout,
 };
 
-/** The columns to draw, left to right. */
-export function visibleColumns(layout: ColumnLayout): ColumnDef[] {
+/** Columns about friends and bills only make sense where split and friend-paid entries are listed. */
+const SHARED_COLUMNS: ColumnId[] = ["friend", "yourShare", "billStatus"];
+
+/**
+ * The columns a screen offers: Transactions and Shared have them all; Income and Expenses leave out the
+ * shared-bill ones, and Transfers also the category. The saved layout still lists every column, so nothing
+ * is lost if a screen's set ever changes.
+ */
+export function availableColumnIds(viewKey: string): ColumnId[] {
+  const screen = viewKey.replace(/^view\./, "");
+  const left: ColumnId[] = screen === "income" || screen === "expenses" ? SHARED_COLUMNS : screen === "transfers" ? [...SHARED_COLUMNS, "category"] : [];
+  return COLUMNS.map((c) => c.id).filter((id) => !left.includes(id));
+}
+
+const ALL_IDS: ColumnId[] = COLUMNS.map((c) => c.id);
+
+/** The columns to draw, left to right (only those the screen offers). */
+export function visibleColumns(layout: ColumnLayout, available: ColumnId[] = ALL_IDS): ColumnDef[] {
   const hidden = new Set(layout.hidden);
-  return layout.order.filter((id) => !hidden.has(id)).map(columnDef);
+  return layout.order.filter((id) => available.includes(id) && !hidden.has(id)).map(columnDef);
+}
+
+/** The Columns menu's two groups: the shown columns in display order, then the hidden ones. */
+export function menuGroups(layout: ColumnLayout, available: ColumnId[] = ALL_IDS): { shown: ColumnId[]; off: ColumnId[] } {
+  const hidden = new Set(layout.hidden);
+  const mine = layout.order.filter((id) => available.includes(id));
+  return { shown: mine.filter((id) => !hidden.has(id)), off: mine.filter((id) => hidden.has(id)) };
+}
+
+/**
+ * Moves a shown column to position `to` among the shown ones. Hidden columns and columns of other screens
+ * keep their places in the saved order, so an arrow press always changes what the table looks like.
+ */
+export function moveShown(layout: ColumnLayout, available: ColumnId[], id: ColumnId, to: number): ColumnLayout {
+  const { shown } = menuGroups(layout, available);
+  const from = shown.indexOf(id);
+  if (from < 0 || to < 0 || to >= shown.length || from === to) return layout;
+  const next = [...shown];
+  next.splice(from, 1);
+  next.splice(to, 0, id);
+  const slots = new Set(shown);
+  let i = 0;
+  return { ...layout, order: layout.order.map((c) => (slots.has(c) ? next[i++] : c)) };
 }
 
 /** True once any width was set by hand: the table is then laid out with fixed widths. */
 export const isSized = (layout: ColumnLayout) => Object.keys(layout.widths).length > 0;
 
-export function isDefaultLayout(layout: ColumnLayout): boolean {
+export function isDefaultLayout(layout: ColumnLayout, available: ColumnId[] = ALL_IDS): boolean {
   const d = defaultColumnLayout();
-  return JSON.stringify(layout.order) === JSON.stringify(d.order) && JSON.stringify(layout.hidden) === JSON.stringify(d.hidden) && !isSized(layout);
+  const mine = (ids: ColumnId[]) => JSON.stringify(ids.filter((id) => available.includes(id)));
+  return mine(layout.order) === mine(d.order) && mine(layout.hidden) === mine(d.hidden) && !isSized(layout);
 }
 
 /** Each list screen saves its layout under its own key: `view.income` -> `cols.income`. */
