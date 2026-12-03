@@ -49,7 +49,7 @@ export function DateRangePicker({ from, to, onChange, max, id, placeholder = "Se
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="start" sideOffset={6} collisionPadding={12} className="z-[90] w-[18.5rem] max-w-[calc(100vw-1.5rem)] rounded-panel border border-line-strong bg-paper-raised p-3 shadow-pop">
+        <Popover.Content align="start" sideOffset={6} collisionPadding={12} className="z-[90] w-[18.5rem] max-w-[calc(100vw-1.5rem)] rounded-card border border-line-strong bg-paper-raised p-3 shadow-pop">
           <div className="mb-2 flex flex-wrap gap-1.5">
             {RANGE_PRESETS.map((p) => (
               <button

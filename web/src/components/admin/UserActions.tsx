@@ -79,7 +79,7 @@ export function UserActions({ user, isSelf, onIssued }: { user: AdminUser; isSel
           <IconButton aria-label={`More actions for ${user.name}`}><MoreHorizontal size={17} /></IconButton>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content align="end" className="z-[90] min-w-48 rounded-panel border border-line bg-paper-raised p-1 shadow-pop">
+          <DropdownMenu.Content align="end" className="z-[90] min-w-48 rounded-card border border-line bg-paper-raised p-1 shadow-pop">
             {canSuspend && <DropdownMenu.Item className={itemClass} onSelect={() => setPending("suspend")}>Suspend…</DropdownMenu.Item>}
             {canReset && (
               <DropdownMenu.Item className={itemClass} onSelect={() => setPending("reset")}>Reset password…</DropdownMenu.Item>

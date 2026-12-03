@@ -214,9 +214,9 @@
   /* Continuous ("squircle") corners, the curve Apple uses, wherever the browser supports `corner-shape`
      (Chrome and Edge 139+); everywhere else the corners are ordinary circular arcs. Circles and pills stay round. */
   @supports (corner-shape: squircle) {
-    /* Not on boxes that clip their contents (tables, scrolling panels): a squircle clip is slower to draw, and
-       on a long page that cost is paid on every scrolled frame. Those keep the ordinary round corner. */
-    [class*="rounded-"]:not(.rounded-full, .overflow-hidden, .overflow-auto, .overflow-y-auto) {
+    /* Every rounded box uses the same continuous curve. Mixing it with plain circular arcs (as on boxes that clip
+       their contents) made neighbouring cards look as if they had different radii. */
+    [class*="rounded-"]:not(.rounded-full) {
       corner-shape: squircle;
     }
   }

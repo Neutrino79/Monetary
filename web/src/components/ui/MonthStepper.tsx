@@ -25,7 +25,7 @@ export function MonthStepper({ value, onChange, max, className, "aria-label": ar
 
   return (
     <div className={cn("inline-flex items-center rounded-control border border-line-strong bg-paper-raised", className)}>
-      <button type="button" aria-label="Previous month" onClick={() => onChange(shiftMonth(value, -1))} className="rounded-l-[9px] px-2.5 py-2.5 text-ink-soft hover:bg-paper-sunken">
+      <button type="button" aria-label="Previous month" onClick={() => onChange(shiftMonth(value, -1))} className="rounded-l-control px-2.5 py-2.5 text-ink-soft hover:bg-paper-sunken">
         <ChevronLeft size={15} />
       </button>
       <Popover.Root open={open} onOpenChange={(o) => { if (o) setYear(Number(value.slice(0, 4))); setOpen(o); }}>
@@ -35,7 +35,7 @@ export function MonthStepper({ value, onChange, max, className, "aria-label": ar
           </button>
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Content align="center" sideOffset={6} collisionPadding={12} className="z-[90] w-[16rem] rounded-panel border border-line-strong bg-paper-raised p-3 shadow-pop">
+          <Popover.Content align="center" sideOffset={6} collisionPadding={12} className="z-[90] w-[16rem] rounded-card border border-line-strong bg-paper-raised p-3 shadow-pop">
             <div className="mb-2 flex items-center justify-between">
               <button type="button" aria-label="Previous year" onClick={() => setYear((y) => y - 1)} className="rounded-control p-1.5 hover:bg-paper-sunken">
                 <ChevronLeft size={16} />
@@ -73,7 +73,7 @@ export function MonthStepper({ value, onChange, max, className, "aria-label": ar
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
-      <button type="button" aria-label="Next month" disabled={atMax} onClick={() => onChange(shiftMonth(value, 1))} className="rounded-r-[9px] px-2.5 py-2.5 text-ink-soft hover:bg-paper-sunken disabled:opacity-35 disabled:hover:bg-transparent">
+      <button type="button" aria-label="Next month" disabled={atMax} onClick={() => onChange(shiftMonth(value, 1))} className="rounded-r-control px-2.5 py-2.5 text-ink-soft hover:bg-paper-sunken disabled:opacity-35 disabled:hover:bg-transparent">
         <ChevronRight size={15} />
       </button>
     </div>

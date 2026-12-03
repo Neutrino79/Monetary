@@ -39,7 +39,7 @@ export function ColumnsMenu({ layout, available, onChange, onReset }: { layout: 
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-50 w-[min(22rem,calc(100vw-1.5rem))] rounded-panel border border-line-strong bg-paper-raised p-4 shadow-pop">
+        <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-50 w-[min(22rem,calc(100vw-1.5rem))] rounded-card border border-line-strong bg-paper-raised p-4 shadow-pop">
           <div className="text-body font-semibold">Columns</div>
           <p className="mt-0.5 text-caption text-ink-faint">Ticked columns come first; drag them to reorder. Description and Amount are always shown. Drag a column&apos;s edge in the table to resize it.</p>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>

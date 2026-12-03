@@ -86,10 +86,10 @@ export function RangeCalendar({
                   className={cn(
                     "relative h-9",
                     inside && "bg-accent/15",
-                    !single && isStart && "rounded-l-[8px] bg-accent/15",
-                    !single && isEnd && "rounded-r-[8px] bg-accent/15",
-                    di === 0 && inside && "rounded-l-[8px]",
-                    di === 6 && inside && "rounded-r-[8px]",
+                    !single && isStart && "rounded-l-control bg-accent/15",
+                    !single && isEnd && "rounded-r-control bg-accent/15",
+                    di === 0 && inside && "rounded-l-control",
+                    di === 6 && inside && "rounded-r-control",
                   )}
                 >
                   <button

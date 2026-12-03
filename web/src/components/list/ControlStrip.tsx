@@ -17,7 +17,7 @@ export const segment =
 
 export function ControlStrip({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div role="toolbar" aria-label="Search, date, filters and grouping" className={cn("inline-flex h-10 max-w-full items-stretch divide-x divide-line overflow-hidden rounded-panel border border-line-strong bg-paper-raised", className)}>
+    <div role="toolbar" aria-label="Search, date, filters and grouping" className={cn("inline-flex h-10 max-w-full items-stretch divide-x divide-line overflow-hidden rounded-control border border-line-strong bg-paper-raised", className)}>
       {children}
     </div>
   );
@@ -104,7 +104,7 @@ export function StripRestored({ summary, skipped, onReset }: { summary: string; 
           </button>
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Content align="start" sideOffset={8} collisionPadding={12} className="z-50 w-[min(18rem,calc(100vw-1.5rem))] rounded-panel border border-line-strong bg-paper-raised p-3.5 shadow-pop">
+          <Popover.Content align="start" sideOffset={8} collisionPadding={12} className="z-50 w-[min(18rem,calc(100vw-1.5rem))] rounded-card border border-line-strong bg-paper-raised p-3.5 shadow-pop">
             <div className="text-callout font-semibold">Filters restored</div>
             <p className="mt-0.5 text-caption text-ink-soft">
               {summary ? `${summary}. ` : ""}This list reopened the way you left it.
@@ -155,7 +155,7 @@ export function StripDate({ value, onChange }: { value: DateRange; onChange: (r:
           </button>
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Content align="start" sideOffset={8} collisionPadding={12} className="z-50 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-panel border border-line-strong bg-paper-raised shadow-pop">
+          <Popover.Content align="start" sideOffset={8} collisionPadding={12} className="z-50 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-card border border-line-strong bg-paper-raised shadow-pop">
             <div className="flex flex-col sm:flex-row">
               <div className="flex flex-wrap gap-1 border-b border-line bg-paper p-2 sm:w-36 sm:flex-col sm:flex-nowrap sm:border-b-0 sm:border-r">
                 {DATE_PRESETS.map((p) => (
@@ -211,7 +211,7 @@ export function StripFilters({
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-50 w-[min(21rem,calc(100vw-1.5rem))] rounded-panel border border-line-strong bg-paper-raised p-4 shadow-pop">
+        <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-50 w-[min(21rem,calc(100vw-1.5rem))] rounded-card border border-line-strong bg-paper-raised p-4 shadow-pop">
           <div className="flex flex-col gap-3.5">{children}</div>
           <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
             <button type="button" onClick={onReset} className="rounded-control px-2 py-1 text-callout font-semibold text-ink-soft hover:bg-paper-sunken">
@@ -246,7 +246,7 @@ export function StripGroup({ value, options, onChange }: { value: string; option
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-50 w-56 rounded-panel border border-line-strong bg-paper-raised p-2 shadow-pop">
+        <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-50 w-56 rounded-card border border-line-strong bg-paper-raised p-2 shadow-pop">
           <div className="px-2.5 pb-1 pt-1.5 text-micro font-semibold uppercase tracking-wide text-ink-faint">Group transactions by</div>
           <div role="menu" aria-label="Group by">
             {options.map((o) => {

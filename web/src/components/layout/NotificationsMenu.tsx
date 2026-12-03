@@ -27,7 +27,7 @@ function AdminNotifications() {
         </IconButton>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-[70] w-[min(22rem,calc(100vw-1.5rem))] rounded-panel border border-line-strong bg-paper-raised shadow-pop">
+        <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-[70] w-[min(22rem,calc(100vw-1.5rem))] rounded-card border border-line-strong bg-paper-raised shadow-pop">
           <div className="border-b border-line px-4 py-3 text-body font-semibold">Needs your attention</div>
           {pending === 0 ? (
             <p className="px-4 py-6 text-center text-callout text-ink-soft">All clear. No account requests are waiting.</p>
@@ -66,7 +66,7 @@ function LedgerNotifications() {
         </IconButton>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-[70] w-[min(22rem,calc(100vw-1.5rem))] rounded-panel border border-line-strong bg-paper-raised shadow-pop">
+        <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-[70] w-[min(22rem,calc(100vw-1.5rem))] rounded-card border border-line-strong bg-paper-raised shadow-pop">
           <div className="border-b border-line px-4 py-3 text-body font-semibold">Needs your attention</div>
           {items.length === 0 ? (
             <p className="px-4 py-6 text-center text-callout text-ink-soft">All clear. Budgets, accounts and friends look fine.</p>

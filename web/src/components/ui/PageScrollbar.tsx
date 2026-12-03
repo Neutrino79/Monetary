@@ -41,10 +41,15 @@ export function PageScrollbar() {
         strip.style.display = "none";
         return;
       }
+      // The bar runs from just under the sticky top bar to the bottom of the window, never over the header.
+      const header = document.querySelector("header");
+      const top = header ? Math.max(0, Math.round(header.getBoundingClientRect().bottom)) : 0;
       strip.style.display = "";
-      height = Math.max(MIN_THUMB, (view / total) * view);
+      strip.style.top = `${top}px`;
+      const room = view - top;
+      height = Math.max(MIN_THUMB, (room / total) * room);
       el.style.height = `${height}px`;
-      el.style.transform = `translate3d(0, ${(root.scrollTop / (total - view)) * (view - height)}px, 0)`;
+      el.style.transform = `translate3d(0, ${(root.scrollTop / (total - view)) * (room - height)}px, 0)`;
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(render);
@@ -64,7 +69,7 @@ export function PageScrollbar() {
     };
     const onMove = (e: PointerEvent) => {
       if (!dragging) return;
-      const travel = window.innerHeight - height;
+      const travel = strip.getBoundingClientRect().height - height;
       root.scrollTop = dragging.startScroll + ((e.clientY - dragging.startY) / travel) * (root.scrollHeight - window.innerHeight);
     };
     const onUp = () => {
@@ -106,7 +111,7 @@ export function PageScrollbar() {
   if (!enabled) return null;
   return (
     // A wider invisible strip on the edge makes the thin thumb easy to find and grab.
-    <div ref={track} aria-hidden="true" style={{ display: "none" }} className="fixed bottom-0 right-0 top-0 z-[60] w-3">
+    <div ref={track} aria-hidden="true" style={{ display: "none" }} className="fixed bottom-0 right-0 z-[60] w-3">
       <div
         ref={thumb}
         data-show="false"

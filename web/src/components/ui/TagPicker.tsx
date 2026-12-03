@@ -62,7 +62,7 @@ export function TagPicker({ value, onChange, options, onCreate, id, className }:
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="start" sideOffset={6} collisionPadding={12} className="z-[90] w-[var(--radix-popover-trigger-width)] min-w-64 rounded-panel border border-line-strong bg-paper-raised p-2 shadow-pop">
+        <Popover.Content align="start" sideOffset={6} collisionPadding={12} className="z-[90] w-[var(--radix-popover-trigger-width)] min-w-64 rounded-card border border-line-strong bg-paper-raised p-2 shadow-pop">
           <input
             autoFocus
             value={query}
@@ -85,7 +85,7 @@ export function TagPicker({ value, onChange, options, onCreate, id, className }:
                   onClick={() => toggle(o)}
                   className="flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-callout hover:bg-paper-sunken disabled:opacity-40"
                 >
-                  <span className={cn("flex h-4 w-4 flex-none items-center justify-center rounded border", on ? "border-ink bg-ink text-paper" : "border-line-strong")}>
+                  <span className={cn("flex h-4 w-4 flex-none items-center justify-center rounded-chip border", on ? "border-ink bg-ink text-paper" : "border-line-strong")}>
                     {on && <Check size={11} />}
                   </span>
                   {o}

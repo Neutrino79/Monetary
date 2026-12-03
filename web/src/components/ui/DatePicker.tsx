@@ -66,7 +66,7 @@ export function DatePicker({ value, onChange, min, max, id, placeholder = "Pick 
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="start" sideOffset={6} collisionPadding={12} className="z-[90] w-[17.5rem] rounded-panel border border-line-strong bg-paper-raised p-3 shadow-pop">
+        <Popover.Content align="start" sideOffset={6} collisionPadding={12} className="z-[90] w-[17.5rem] rounded-card border border-line-strong bg-paper-raised p-3 shadow-pop">
           <div className="mb-2 flex items-center justify-between">
             <button type="button" aria-label="Previous month" disabled={!canPrev} onClick={() => shift(-1)} className="rounded-control p-1.5 hover:bg-paper-sunken disabled:opacity-35">
               <ChevronLeft size={16} />

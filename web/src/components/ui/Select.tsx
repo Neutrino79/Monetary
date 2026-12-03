@@ -178,7 +178,7 @@ export function Select({ value, onChange, id, name, disabled, className, placeho
           collisionPadding={12}
           onKeyDown={onKeyDown}
           style={{ width: "max(var(--radix-popover-trigger-width), 11rem)" }}
-          className="z-[90] overflow-hidden rounded-panel border border-line-strong bg-paper-raised shadow-pop"
+          className="z-[90] overflow-hidden rounded-card border border-line-strong bg-paper-raised shadow-pop"
         >
           {searchable && (
             <label className="flex items-center gap-2 border-b border-line px-3 py-2">

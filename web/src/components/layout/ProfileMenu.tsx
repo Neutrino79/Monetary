@@ -42,7 +42,7 @@ export function ProfileMenu() {
           </button>
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Content side="bottom" align="end" sideOffset={8} collisionPadding={12} className="z-[70] w-60 rounded-panel border border-line-strong bg-paper-raised p-1.5 shadow-pop">
+          <Popover.Content side="bottom" align="end" sideOffset={8} collisionPadding={12} className="z-[70] w-60 rounded-card border border-line-strong bg-paper-raised p-1.5 shadow-pop">
             <div className="px-3 pb-2 pt-1.5">
               <div className="truncate text-callout font-semibold">{display}</div>
               <div className="truncate text-caption text-ink-faint">{account.email}</div>

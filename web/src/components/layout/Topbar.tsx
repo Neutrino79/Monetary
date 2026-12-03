@@ -40,7 +40,7 @@ export function Topbar({
       >
         <Search size={15} />
         <span className="flex-1 text-left text-callout">{admin ? "Search users, requests, audit…" : "Search transactions, friends, accounts…"}</span>
-        <span className="rounded border border-line-strong px-1.5 py-0.5 text-micro text-ink-faint">⌘K</span>
+        <span className="rounded-chip border border-line-strong px-1.5 py-0.5 text-micro text-ink-faint">⌘K</span>
       </button>
       <span className="flex-1" />
       <div className="flex items-center gap-2">
