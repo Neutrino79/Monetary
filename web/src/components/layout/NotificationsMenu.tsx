@@ -27,17 +27,17 @@ function AdminNotifications() {
         </IconButton>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-[70] w-[min(22rem,calc(100vw-1.5rem))] rounded-[14px] border border-line-strong bg-paper-raised shadow-xl">
-          <div className="border-b border-line px-4 py-3 text-[14px] font-semibold">Needs your attention</div>
+        <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-[70] w-[min(22rem,calc(100vw-1.5rem))] rounded-panel border border-line-strong bg-paper-raised shadow-pop">
+          <div className="border-b border-line px-4 py-3 text-body font-semibold">Needs your attention</div>
           {pending === 0 ? (
-            <p className="px-4 py-6 text-center text-[13px] text-ink-soft">All clear. No account requests are waiting.</p>
+            <p className="px-4 py-6 text-center text-callout text-ink-soft">All clear. No account requests are waiting.</p>
           ) : (
             <Popover.Close asChild>
               <button type="button" onClick={() => navigate("/admin/pending")} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-paper-sunken">
                 <AlertTriangle size={16} className="mt-0.5 flex-none text-danger" aria-hidden />
                 <span className="min-w-0">
-                  <span className="block text-[13.3px] font-semibold">{pending === 1 ? "1 account request" : `${pending} account requests`}</span>
-                  <span className="block text-[12px] text-ink-faint">Waiting for approval</span>
+                  <span className="block text-callout font-semibold">{pending === 1 ? "1 account request" : `${pending} account requests`}</span>
+                  <span className="block text-caption text-ink-faint">Waiting for approval</span>
                 </span>
               </button>
             </Popover.Close>
@@ -66,10 +66,10 @@ function LedgerNotifications() {
         </IconButton>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-[70] w-[min(22rem,calc(100vw-1.5rem))] rounded-[14px] border border-line-strong bg-paper-raised shadow-xl">
-          <div className="border-b border-line px-4 py-3 text-[14px] font-semibold">Needs your attention</div>
+        <Popover.Content align="end" sideOffset={8} collisionPadding={12} className="z-[70] w-[min(22rem,calc(100vw-1.5rem))] rounded-panel border border-line-strong bg-paper-raised shadow-pop">
+          <div className="border-b border-line px-4 py-3 text-body font-semibold">Needs your attention</div>
           {items.length === 0 ? (
-            <p className="px-4 py-6 text-center text-[13px] text-ink-soft">All clear. Budgets, accounts and friends look fine.</p>
+            <p className="px-4 py-6 text-center text-callout text-ink-soft">All clear. Budgets, accounts and friends look fine.</p>
           ) : (
             <ul className="max-h-[22rem] divide-y divide-line overflow-y-auto">
               {items.map((i) => (
@@ -78,8 +78,8 @@ function LedgerNotifications() {
                     <button type="button" onClick={() => i.to && navigate(i.to)} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-paper-sunken">
                       {i.level === "warn" ? <AlertTriangle size={16} className="mt-0.5 flex-none text-danger" aria-hidden /> : <Info size={16} className={cn("mt-0.5 flex-none text-info")} aria-hidden />}
                       <span className="min-w-0">
-                        <span className="block text-[13.3px] font-semibold">{i.title}</span>
-                        {i.detail && <span className="block text-[12px] text-ink-faint">{i.detail}</span>}
+                        <span className="block text-callout font-semibold">{i.title}</span>
+                        {i.detail && <span className="block text-caption text-ink-faint">{i.detail}</span>}
                       </span>
                     </button>
                   </Popover.Close>

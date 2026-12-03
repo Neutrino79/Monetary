@@ -11,7 +11,7 @@ import { selectIsAdmin, useAuthStore } from "@/store/authStore";
 
 const ROLE_LABEL: Record<string, string> = { superuser: "Superuser", admin: "Admin", operator: "Operator", user: "Member" };
 
-const itemClass = "flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[13.5px] text-ink hover:bg-paper-sunken";
+const itemClass = "flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-callout text-ink hover:bg-paper-sunken";
 
 /**
  * The person's avatar in the far corner of the top bar. It is the way into the Admin area (and back
@@ -42,11 +42,11 @@ export function ProfileMenu() {
           </button>
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Content side="bottom" align="end" sideOffset={8} collisionPadding={12} className="z-[70] w-60 rounded-[14px] border border-line-strong bg-paper-raised p-1.5 shadow-xl">
+          <Popover.Content side="bottom" align="end" sideOffset={8} collisionPadding={12} className="z-[70] w-60 rounded-panel border border-line-strong bg-paper-raised p-1.5 shadow-pop">
             <div className="px-3 pb-2 pt-1.5">
-              <div className="truncate text-[13.5px] font-semibold">{display}</div>
-              <div className="truncate text-[12px] text-ink-faint">{account.email}</div>
-              <div className="mt-0.5 text-[11.5px] text-ink-faint">{ROLE_LABEL[account.role] ?? account.role}</div>
+              <div className="truncate text-callout font-semibold">{display}</div>
+              <div className="truncate text-caption text-ink-faint">{account.email}</div>
+              <div className="mt-0.5 text-micro text-ink-faint">{ROLE_LABEL[account.role] ?? account.role}</div>
             </div>
             <div className="my-1 border-t border-line" />
             {canAdmin &&
@@ -61,7 +61,7 @@ export function ProfileMenu() {
                   <Link to="/admin" className={itemClass}>
                     <ShieldCheck size={15} /> Administration
                     {pending > 0 && (
-                      <span aria-label={`${pending} pending`} className="ml-auto rounded-full bg-danger px-1.5 py-px text-[10.5px] font-bold text-white">
+                      <span aria-label={`${pending} pending`} className="ml-auto rounded-full bg-danger px-1.5 py-px text-micro font-bold text-white">
                         {pending}
                       </span>
                     )}

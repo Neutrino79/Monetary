@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { InlineEmpty, SkeletonRows } from "@/components/ui/primitives";
 import { Plus, X } from "lucide-react";
 import type { Bill, Friend } from "@/types";
 import type { SettlementPlanInput } from "@/types/api";
@@ -190,17 +191,17 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
           <>
             <div className="mr-auto min-w-0 self-center max-sm:order-first max-sm:basis-full" aria-live="polite">
               {reason && items.length > 0 ? (
-                <p className="text-[12.5px] text-ink-soft">{reason}</p>
+                <p className="text-caption text-ink-soft">{reason}</p>
               ) : plan ? (
                 <>
-                  <div className="text-[12px] text-ink-faint">{connectOnly ? "Nothing to pay" : receive ? `${friend.name} pays you` : `You pay ${friend.name}`}</div>
+                  <div className="text-caption text-ink-faint">{connectOnly ? "Nothing to pay" : receive ? `${friend.name} pays you` : `You pay ${friend.name}`}</div>
                   <div className="flex flex-wrap items-baseline gap-x-2.5">
-                    <span className="ledger-figure text-[18px] leading-tight sm:text-[20px]">{money(plan.amount)}</span>
-                    {bothWays && <span className="ledger-figure text-[12px] text-ink-faint">{money(plan.owedToMe)} − {money(plan.owedByMe)}</span>}
+                    <span className="ledger-figure text-title leading-tight sm:text-heading">{money(plan.amount)}</span>
+                    {bothWays && <span className="ledger-figure text-caption text-ink-faint">{money(plan.owedToMe)} − {money(plan.owedByMe)}</span>}
                   </div>
                 </>
               ) : (
-                <p className="text-[12.5px] text-ink-faint">{reason ?? "Nothing chosen yet."}</p>
+                <p className="text-caption text-ink-faint">{reason ?? "Nothing chosen yet."}</p>
               )}
             </div>
             <Button variant="ghost" className="max-sm:flex-1" onClick={() => onOpenChange(false)}>
@@ -214,7 +215,7 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
       >
         <div className="flex flex-col gap-4">
           {blocked && (
-            <div role="alert" className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-[13px]">
+            <div role="alert" className="rounded-panel border border-warn/40 bg-warn/10 p-3 text-callout">
               {friend.name} has {unassigned.length} earlier payment{unassigned.length === 1 ? "" : "s"} not tied to a bill yet. Link {unassigned.length === 1 ? "it" : "them"} first so each bill shows what is really left.
               <div className="mt-2">
                 <Button size="sm" variant="secondary" onClick={() => setLinkOpen(true)}>
@@ -225,22 +226,22 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
           )}
 
           <FormField label="" error={errors.amount}>
-            <div className="overflow-hidden rounded-xl border border-line bg-paper-raised">
+            <div className="overflow-hidden rounded-panel border border-line bg-paper-raised">
               <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2">
-                <span className="text-[11.5px] font-bold uppercase tracking-wide text-ink-soft">{items.length === 0 ? "Bills" : `Settling ${items.length} bill${items.length === 1 ? "" : "s"}`}</span>
+                <span className="text-micro font-bold uppercase tracking-wide text-ink-soft">{items.length === 0 ? "Bills" : `Settling ${items.length} bill${items.length === 1 ? "" : "s"}`}</span>
                 <Button size="sm" variant="secondary" className="min-h-9" disabledReason={isLoading ? "Loading bills…" : bills.length === 0 ? "There is nothing left to settle." : null} onClick={() => setPickerOpen(true)}>
                   <Plus size={14} aria-hidden="true" /> Choose bills
                 </Button>
               </div>
               {items.length === 0 ? (
-                <p className="px-4 py-6 text-center text-[13px] text-ink-faint">{isLoading ? "Loading bills…" : bills.length === 0 ? "No open bills." : "No bills chosen yet. Choose the bills this payment is for."}</p>
+                isLoading ? <SkeletonRows count={2} className="p-4" /> : <InlineEmpty className="m-3">{bills.length === 0 ? "No open bills." : "No bills chosen yet. Choose the bills this payment is for."}</InlineEmpty>
               ) : (
                 <ul className="divide-y divide-line">
                   {shown.map(({ bill: b }) => (
                     <li key={b.entryId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5">
                       <div className="min-w-[9rem] flex-1">
-                        <div className="truncate text-[13.5px] font-semibold">{b.description}</div>
-                        <div className="text-[12px] text-ink-faint">{formatDate(b.date)} · {money(b.remaining)} left</div>
+                        <div className="truncate text-callout font-semibold">{b.description}</div>
+                        <div className="text-caption text-ink-faint">{formatDate(b.date)} · {money(b.remaining)} left</div>
                       </div>
                       <PaidFrom bill={b} friend={friend.name} className="max-sm:order-last max-sm:basis-auto" />
                       <div className="flex shrink-0 items-center gap-1">
@@ -261,17 +262,17 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
                 </ul>
               )}
               {expanded && items.length > VISIBLE_ROWS && (
-                <button type="button" className="min-h-11 w-full border-t border-line px-4 text-left text-[13px] font-semibold text-accent underline" onClick={() => setExpanded(false)}>
+                <button type="button" className="min-h-11 w-full border-t border-line px-4 text-left text-callout font-semibold text-accent underline" onClick={() => setExpanded(false)}>
                   Show less
                 </button>
               )}
               {hidden > 0 && (
-                <button type="button" className="min-h-11 w-full border-t border-line px-4 text-left text-[13px] font-semibold text-accent underline" onClick={() => setExpanded(true)}>
+                <button type="button" className="min-h-11 w-full border-t border-line px-4 text-left text-callout font-semibold text-accent underline" onClick={() => setExpanded(true)}>
                   +{hidden} more bill{hidden === 1 ? "" : "s"}, show all
                 </button>
               )}
               {items.length > 0 && (
-                <div className="flex flex-wrap justify-between gap-x-4 border-t border-line bg-paper-sunken px-4 py-2 text-[12.5px] text-ink-soft">
+                <div className="flex flex-wrap justify-between gap-x-4 border-t border-line bg-paper-sunken px-4 py-2 text-caption text-ink-soft">
                   <span>{friend.name} owes you <b className="ledger-figure text-ink">{money(sumOf(tickedTheirs))}</b></span>
                   <span>You owe {friend.name} <b className="ledger-figure text-ink">{money(sumOf(tickedYours))}</b></span>
                 </div>
@@ -279,17 +280,17 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
             </div>
           </FormField>
 
-          {planError && items.length > 0 && <p role="alert" className="rounded-xl bg-danger-soft p-3 text-[13px] text-danger">{planError}</p>}
+          {planError && items.length > 0 && <p role="alert" className="rounded-panel bg-danger-soft p-3 text-callout text-danger">{planError}</p>}
 
           {plan && (pairs.length > 0 || bothWays) && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-paper-sunken p-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-panel border border-line bg-paper-sunken p-3">
               {pairs.length > 0 && (
-                <p className="min-w-0 flex-1 text-[13.5px] leading-snug sm:hidden">
+                <p className="min-w-0 flex-1 text-callout leading-snug sm:hidden">
                   <b>{pairs.length === 1 ? "1 pair" : `${pairs.length} pairs`} set against each other</b>
                   {plan.allocations.length > 0 ? `; ${money(plan.amount)} is paid.` : ", so no money moves."}
                 </p>
               )}
-              <p className={cn("min-w-0 flex-1 basis-64 text-[13.5px] leading-relaxed", pairs.length > 0 && "max-sm:hidden")}>
+              <p className={cn("min-w-0 flex-1 basis-64 text-callout leading-relaxed", pairs.length > 0 && "max-sm:hidden")}>
                 {pairs.length > 0 && (
                   <>
                     <b>{pairs.map((p) => `${name(p.owedByMeId)} ${money(p.amount)} is set against ${name(p.owedToMeId)} ${money(p.amount)}`).join("; ")}</b>
@@ -364,7 +365,7 @@ export function SettleForm({ friend, open, onOpenChange, billId }: { friend: Fri
           onChange={(p, amount) => setCustom(pairs.map((x, i) => (`${x.owedToMeId}-${x.owedByMeId}-${i}` === p.key ? { ...x, amount } : x)))}
           onRemove={(p) => setCustom(pairs.filter((x, i) => `${x.owedToMeId}-${x.owedByMeId}-${i}` !== p.key))}
         />
-        {planError && <p role="alert" className="mt-3 rounded-xl bg-danger-soft p-3 text-[13px] text-danger">{planError}</p>}
+        {planError && <p role="alert" className="mt-3 rounded-panel bg-danger-soft p-3 text-callout text-danger">{planError}</p>}
       </Modal>
       <LinkPaymentsDialog friend={friend} open={linkOpen} onOpenChange={setLinkOpen} />
     </>

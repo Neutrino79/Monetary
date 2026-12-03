@@ -34,7 +34,7 @@ function ReceiptRows({ rows }: { rows: ReceiptRow[] }) {
   return (
     <dl>
       {rows.map((r) => (
-        <div key={r.label} className="flex items-baseline justify-between gap-4 border-t border-dashed border-line px-5 py-2.5 text-[13.3px] first:border-t-0">
+        <div key={r.label} className="flex items-baseline justify-between gap-4 border-t border-dashed border-line px-5 py-2.5 text-callout first:border-t-0">
           <dt className="flex-none text-ink-faint">{r.label}</dt>
           <dd className="min-w-0 text-right font-medium">{r.value}</dd>
         </div>
@@ -46,7 +46,7 @@ function ReceiptRows({ rows }: { rows: ReceiptRow[] }) {
 function DetailSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="mb-5 last:mb-0">
-      <div className="mb-3 text-[11.5px] font-bold uppercase tracking-wide text-ink-faint">{title}</div>
+      <div className="mb-3 text-micro font-bold uppercase tracking-wide text-ink-faint">{title}</div>
       {children}
     </div>
   );
@@ -64,11 +64,11 @@ function Perforation() {
 /** One row of "go to that transaction": a refund's purchase, a purchase's refund, a correction. */
 function LinkedTxnRow({ t, hint, onOpen }: { t: Transaction; hint?: string; onOpen: (t: Transaction) => void }) {
   return (
-    <button type="button" onClick={() => onOpen(t)} className="flex w-full items-center gap-3 rounded-[10px] px-2 py-2.5 text-left transition-colors hover:bg-paper-sunken focus-visible:bg-paper-sunken">
+    <button type="button" onClick={() => onOpen(t)} className="flex w-full items-center gap-3 rounded-control px-2 py-2.5 text-left transition-colors hover:bg-paper-sunken focus-visible:bg-paper-sunken">
       <TxnIconChip txn={t} size={32} />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13.3px] font-semibold">{t.description}</div>
-        <div className="text-[12px] text-ink-faint">{formatDate(t.date)}{hint ? ` · ${hint}` : ""}</div>
+        <div className="truncate text-callout font-semibold">{t.description}</div>
+        <div className="text-caption text-ink-faint">{formatDate(t.date)}{hint ? ` · ${hint}` : ""}</div>
       </div>
       <TxnAmount txn={t} />
       <ChevronRight size={16} className="flex-none text-ink-faint" aria-hidden="true" />
@@ -266,10 +266,10 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
           ) : undefined
         }
       >
-        <div className="mb-5 overflow-hidden rounded-2xl border border-line bg-paper-sunken">
+        <div className="mb-5 overflow-hidden rounded-card border border-line bg-paper-sunken">
           <div className="flex flex-col items-center px-5 pb-6 pt-6 text-center">
             <TxnIconChip txn={txn} size={52} />
-            <div className="mt-3 max-w-full break-words text-[15px] font-semibold leading-snug">{txn.description}</div>
+            <div className="mt-3 max-w-full break-words text-subhead font-semibold leading-snug">{txn.description}</div>
             <div className="mt-1 leading-tight">
               <TxnAmount txn={txn} className="text-[38px]" />
             </div>
@@ -285,12 +285,12 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
 
         {(txn.type === "income" || txn.type === "expense") && account && (
           <DetailSection title={txn.type === "income" ? "Where it came from" : "Where it went"}>
-            <div className="flex items-center gap-3 rounded-[10px] border border-line bg-paper-sunken p-4">
+            <div className="flex items-center gap-3 rounded-control border border-line bg-paper-sunken p-4">
               {[txn.type === "income" ? flowCategory : { name: account.name, chip: <AccountChip account={account} size={44} /> }, txn.type === "income" ? { name: account.name, chip: <AccountChip account={account} size={44} /> } : flowCategory].map((end, i) => (
                 <Fragment key={i}>
                   {i === 1 && <div className="h-0.5 flex-1 bg-line-strong" />}
-                  <div className="flex flex-1 flex-col items-center gap-1.5 text-center text-[12px] text-ink-soft">
-                    {end?.chip ?? <span className="h-11 w-11 rounded-[10px] bg-line" />}
+                  <div className="flex flex-1 flex-col items-center gap-1.5 text-center text-caption text-ink-soft">
+                    {end?.chip ?? <span className="h-11 w-11 rounded-control bg-line" />}
                     <span className="max-w-full truncate">{end?.name ?? "Uncategorised"}</span>
                   </div>
                 </Fragment>
@@ -301,14 +301,14 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
 
         {txn.type === "transfer" && account && toAccount && (
           <DetailSection title="Transfer">
-            <div className="rounded-[10px] border border-line bg-paper-sunken p-4">
+            <div className="rounded-control border border-line bg-paper-sunken p-4">
               <div className="flex items-center gap-3">
-                <div className="flex flex-1 flex-col items-center gap-1.5 text-center text-[12px] text-ink-soft">
+                <div className="flex flex-1 flex-col items-center gap-1.5 text-center text-caption text-ink-soft">
                   <AccountChip account={account} size={44} />
                   <span className="truncate">{account.name}</span>
                 </div>
                 <div className="h-0.5 flex-1 bg-line-strong" />
-                <div className="flex flex-1 flex-col items-center gap-1.5 text-center text-[12px] text-ink-soft">
+                <div className="flex flex-1 flex-col items-center gap-1.5 text-center text-caption text-ink-soft">
                   <AccountChip account={toAccount} size={44} />
                   <span className="truncate">{toAccount.name}</span>
                 </div>
@@ -319,7 +319,7 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
 
         {txn.type === "split" && txn.splits && (
           <DetailSection title="Participants">
-            <div className="rounded-[10px] border border-line bg-paper-sunken px-4">
+            <div className="rounded-control border border-line bg-paper-sunken px-4">
               {txn.splits.map((sp) => {
                 const f = friends.find((x) => x.id === sp.friendId);
                 if (!f) return null;
@@ -328,11 +328,11 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
                   <div key={sp.friendId} className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
                     <Avatar name={f.name} color={f.color} />
                     <div className="min-w-0 flex-1">
-                      <div className="text-[13.3px] font-semibold">{f.name}</div>
-                      <div className="text-[12px] text-ink-faint">Share {formatCurrency(sp.share, true)}</div>
+                      <div className="text-callout font-semibold">{f.name}</div>
+                      <div className="text-caption text-ink-faint">Share {formatCurrency(sp.share, true)}</div>
                     </div>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${overall === 0 ? "bg-accent-soft text-accent" : overall > 0 ? "bg-danger-soft text-danger" : "bg-info-soft text-info"}`}
+                      className={`rounded-full px-2.5 py-0.5 text-micro font-semibold ${overall === 0 ? "bg-accent-soft text-accent" : overall > 0 ? "bg-danger-soft text-danger" : "bg-info-soft text-info"}`}
                       title="Their running balance with you across all transactions"
                     >
                       {overall === 0 ? "Settled up" : overall > 0 ? `Owes you ${formatCurrency(overall, true)}` : `You owe ${formatCurrency(-overall, true)}`}
@@ -341,20 +341,20 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
                 );
               })}
             </div>
-            <p className="mt-2 text-[11.5px] text-ink-faint">Balances are each friend's overall running balance with you across every bill.</p>
+            <p className="mt-2 text-micro text-ink-faint">Balances are each friend's overall running balance with you across every bill.</p>
           </DetailSection>
         )}
 
         {(txn.type === "split" || txn.type === "fronted") && txn.bill && txn.bill.length > 0 && (
           <DetailSection title={txn.type === "split" ? "Settlement status" : "Paying back"}>
-            <div className="rounded-[10px] border border-line bg-paper-sunken px-4">
+            <div className="rounded-control border border-line bg-paper-sunken px-4">
               {txn.bill.map((b) => {
                 const f = friends.find((x) => x.id === b.friendId);
                 return (
                   <div key={b.friendId} className="border-b border-line py-3 last:border-b-0">
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-[13.3px] font-semibold">{f?.name ?? "Friend"}</span>
-                      <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${b.status === "paid" ? "bg-accent-soft text-accent" : b.status === "partial" ? "bg-info-soft text-info" : "bg-danger-soft text-danger"}`}>
+                      <span className="text-callout font-semibold">{f?.name ?? "Friend"}</span>
+                      <span className={`rounded-full px-2.5 py-0.5 text-micro font-semibold ${b.status === "paid" ? "bg-accent-soft text-accent" : b.status === "partial" ? "bg-info-soft text-info" : "bg-danger-soft text-danger"}`}>
                         {b.status === "paid" ? "Settled" : b.status === "partial" ? "Partly settled" : "Unpaid"}
                       </span>
                     </div>
@@ -366,7 +366,7 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
                       <i className="stripe-connected" style={{ width: `${b.amount > 0 ? (b.matched / b.amount) * 100 : 0}%` }} />
                       <i className="bg-accent" style={{ width: `${b.amount > 0 ? (b.paid / b.amount) * 100 : 0}%` }} />
                     </div>
-                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-faint">
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-caption text-ink-faint">
                       <span className="flex items-center gap-1.5"><i className="stripe-connected inline-block h-2 w-4 rounded-full" />Connected <b className="ledger-figure text-ink">{formatCurrency(b.matched, true)}</b></span>
                       <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-4 rounded-full bg-accent" />Paid <b className="ledger-figure text-ink">{formatCurrency(b.paid, true)}</b></span>
                       <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-4 rounded-full bg-line" />Left <b className="ledger-figure text-ink">{formatCurrency(b.remaining, true)}</b></span>
@@ -385,21 +385,21 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
                 );
               })}
             </div>
-            {dependentNote && <p className="mt-2 text-[11.5px] text-ink-faint">{dependentNote}</p>}
+            {dependentNote && <p className="mt-2 text-micro text-ink-faint">{dependentNote}</p>}
           </DetailSection>
         )}
 
         {txn.type === "settlement" && friend && (
           <DetailSection title="Settlement">
-            <div className="flex items-center gap-3 rounded-[10px] border border-line bg-paper-sunken p-4">
+            <div className="flex items-center gap-3 rounded-control border border-line bg-paper-sunken p-4">
               <Avatar name={friend.name} color={friend.color} size={44} />
               <div>
-                <div className="text-[13.3px] font-semibold">{friend.name}</div>
-                <div className="text-[12px] text-ink-faint">{txn.direction === "receive" ? "Paid you back" : "You paid them back"}</div>
+                <div className="text-callout font-semibold">{friend.name}</div>
+                <div className="text-caption text-ink-faint">{txn.direction === "receive" ? "Paid you back" : "You paid them back"}</div>
               </div>
             </div>
             {txn.settlesEntryId == null ? (
-              <div className="mt-3 rounded-[10px] border border-warn/40 bg-warn/10 p-3 text-[12.5px]">
+              <div className="mt-3 rounded-control border border-warn/40 bg-warn/10 p-3 text-caption">
                 This payment was recorded before bills were settled one by one, so it is not tied to a bill.
                 <div className="mt-2">
                   <Button size="sm" variant="secondary" onClick={() => setLinkOpen(true)}>
@@ -410,7 +410,7 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
             ) : (
               paysBill.data && (
                 <div className="mt-3">
-                  <div className="mb-1 text-[11.5px] text-ink-faint">Pays</div>
+                  <div className="mb-1 text-micro text-ink-faint">Pays</div>
                   <LinkedTxnRow t={paysBill.data} onOpen={openLinked} />
                 </div>
               )
@@ -450,7 +450,7 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
                     </div>
                   </div>
                 )}
-                <p className="mt-2 text-[11.5px] text-ink-faint">A payment's amount and bills can't be edited. Delete it and record it again to change them.</p>
+                <p className="mt-2 text-micro text-ink-faint">A payment's amount and bills can't be edited. Delete it and record it again to change them.</p>
               </div>
             )}
           </DetailSection>
@@ -460,7 +460,7 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
           <DetailSection title="Tags">
             <div className="flex flex-wrap gap-1.5">
               {txn.tags.map((tag) => (
-                <Link key={tag} to={`/transactions?tag=${encodeURIComponent(tag)}`} className="inline-flex min-h-8 items-center rounded-full bg-paper-sunken px-3 text-[12.5px] text-ink-soft hover:text-ink">
+                <Link key={tag} to={`/transactions?tag=${encodeURIComponent(tag)}`} className="inline-flex min-h-8 items-center rounded-full bg-paper-sunken px-3 text-caption text-ink-soft hover:text-ink">
                   {tag}
                 </Link>
               ))}
@@ -470,26 +470,26 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
 
         {txn.memo && (
           <DetailSection title="Memo">
-            <p className="text-[13.3px] leading-relaxed text-ink-soft">{txn.memo}</p>
+            <p className="text-callout leading-relaxed text-ink-soft">{txn.memo}</p>
           </DetailSection>
         )}
 
         {summary && summary.count > 0 && (
           <DetailSection title="Refunds">
-            <div className="mb-2 rounded-[10px] border border-line bg-paper-sunken p-4">
-              <div className="mb-2 flex items-baseline justify-between gap-3 text-[13.3px]">
+            <div className="mb-2 rounded-control border border-line bg-paper-sunken p-4">
+              <div className="mb-2 flex items-baseline justify-between gap-3 text-callout">
                 <span className="font-semibold">{formatCurrency(summary.refunded, true)} of {formatCurrency(summary.original, true)} refunded</span>
                 <span className="text-ink-faint">{summary.count} refund{summary.count === 1 ? "" : "s"}</span>
               </div>
               <ProgressBar pct={summary.pct} />
-              <div className="mt-2 text-[12px] text-ink-soft">
+              <div className="mt-2 text-caption text-ink-soft">
                 {summary.complete ? "Nothing left to refund." : `${formatCurrency(summary.remaining, true)} can still be refunded.`} Net cost {formatCurrency(summary.net, true)}.
               </div>
             </div>
             {txn.type === "expense" && refunds.map((r) => <LinkedTxnRow key={r.id} t={r} onOpen={openLinked} />)}
             {txn.type === "refund" && otherRefunds.length > 0 && (
               <>
-                <div className="mb-1 mt-3 text-[12px] text-ink-faint">Other refunds on this purchase</div>
+                <div className="mb-1 mt-3 text-caption text-ink-faint">Other refunds on this purchase</div>
                 {otherRefunds.map((r) => <LinkedTxnRow key={r.id} t={r} onOpen={openLinked} />)}
               </>
             )}
@@ -503,7 +503,7 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
         )}
 
         <DetailSection title="Record">
-          <div className="rounded-[10px] border border-line bg-paper-sunken py-1">
+          <div className="rounded-control border border-line bg-paper-sunken py-1">
             <ReceiptRows
               rows={[
                 { label: "Recorded", value: formatDate(txn.createdAt, "long") },
@@ -513,9 +513,9 @@ export function TxnDetailDrawer({ txn: base, open, onOpenChange, parent }: {
                   label: "Status",
                   value:
                     txn.status === "reversed" ? (
-                      <span className="rounded-full bg-danger-soft px-2.5 py-0.5 text-[11.5px] font-semibold text-danger">Reversed</span>
+                      <span className="rounded-full bg-danger-soft px-2.5 py-0.5 text-micro font-semibold text-danger">Reversed</span>
                     ) : (
-                      <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[11.5px] font-semibold text-accent">Posted</span>
+                      <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-micro font-semibold text-accent">Posted</span>
                     ),
                 },
               ]}
@@ -600,7 +600,7 @@ function BillActions({ friendId, friendName, direction, payLabel, onPay, onConne
       <Button size="sm" variant="ghost" disabledReason={connectReason} onClick={onConnect}>
         Connect
       </Button>
-      {(payReason || connectReason) && <p className="basis-full text-[11.5px] text-ink-faint">{payReason ?? connectReason}</p>}
+      {(payReason || connectReason) && <p className="basis-full text-micro text-ink-faint">{payReason ?? connectReason}</p>}
     </div>
   );
 }

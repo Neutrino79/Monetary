@@ -2,7 +2,11 @@ import type { ReactNode } from "react";
 import { Dialog } from "radix-ui";
 import { ArrowLeft, X } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import { Button } from "./Button";
 import { IconButton } from "./primitives";
+
+/** The dimmed, softly blurred backdrop behind every dialog and drawer. */
+const OVERLAY = "fixed inset-0 z-[80] bg-black/40 backdrop-blur-[3px] data-[state=open]:animate-in data-[state=open]:fade-in data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=open]:duration-200 data-[state=closed]:duration-150";
 
 interface BaseProps {
   open: boolean;
@@ -20,20 +24,20 @@ export function Modal({ open, onOpenChange, title, subtitle, children, footer, s
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className={cn("fixed inset-0 z-[80] data-[state=open]:animate-in data-[state=open]:fade-in data-[state=closed]:animate-out data-[state=closed]:fade-out", nested ? "z-[90] bg-black/25" : "bg-black/50")} />
+        <Dialog.Overlay className={cn(OVERLAY, nested && "z-[90] bg-black/20 backdrop-blur-none")} />
         <Dialog.Content
           className={cn(
-            "fixed left-1/2 top-1/2 z-[81] w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-paper-raised shadow-2xl flex flex-col max-h-[92vh]",
-            "data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=closed]:zoom-out-95",
+            "fixed left-1/2 top-1/2 z-[81] w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-sheet bg-paper-raised shadow-sheet flex flex-col max-h-[92vh] outline-none",
+            "data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=closed]:zoom-out-95 data-[state=open]:duration-200 data-[state=closed]:duration-150 ease-out-soft",
             sizeClass,
             nested && "z-[91] ring-1 ring-line-strong",
-            fullOnMobile && "max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none",
+            fullOnMobile && "max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:shadow-none",
           )}
         >
           <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
             <div>
-              <Dialog.Title className="text-[17px] font-semibold text-ink">{title}</Dialog.Title>
-              {subtitle && <Dialog.Description className="mt-0.5 text-[12.5px] text-ink-faint">{subtitle}</Dialog.Description>}
+              <Dialog.Title className="text-title font-semibold text-ink">{title}</Dialog.Title>
+              {subtitle && <Dialog.Description className="mt-0.5 text-caption text-ink-faint">{subtitle}</Dialog.Description>}
             </div>
             <Dialog.Close asChild>
               <IconButton aria-label="Close">
@@ -68,12 +72,12 @@ export function Drawer({ open, onOpenChange, title, subtitle, eyebrow, hideTitle
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/50 data-[state=open]:animate-in data-[state=open]:fade-in data-[state=closed]:animate-out data-[state=closed]:fade-out" />
+        <Dialog.Overlay className={OVERLAY} />
         <Dialog.Content
           className={cn(
-            "drawer-panel fixed z-[81] flex flex-col bg-paper-raised shadow-2xl outline-none",
-            "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-[22px]",
-            "sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-0 sm:h-full sm:max-h-none sm:w-full sm:max-w-[440px] sm:rounded-none",
+            "drawer-panel fixed z-[81] flex flex-col bg-paper-raised shadow-sheet outline-none",
+            "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-sheet",
+            "sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-0 sm:h-full sm:max-h-none sm:w-full sm:max-w-[440px] sm:rounded-l-sheet sm:rounded-r-none",
           )}
         >
           <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden="true">
@@ -81,10 +85,10 @@ export function Drawer({ open, onOpenChange, title, subtitle, eyebrow, hideTitle
           </div>
           <div className={cn("flex items-start justify-between gap-3 px-5 pb-3 pt-2 sm:pt-4", !hero && "border-b border-line")}>
             <div className="min-w-0">
-              {eyebrow && <div className="text-[11.5px] font-bold uppercase tracking-wide text-ink-faint">{eyebrow}</div>}
-              <Dialog.Title className={cn("text-[17px] font-semibold text-ink", hideTitle && "sr-only")}>{title}</Dialog.Title>
+              {eyebrow && <div className="text-micro font-bold uppercase tracking-wide text-ink-faint">{eyebrow}</div>}
+              <Dialog.Title className={cn("text-title font-semibold text-ink", hideTitle && "sr-only")}>{title}</Dialog.Title>
               {subtitle ? (
-                <Dialog.Description className="mt-0.5 text-[12.5px] text-ink-faint">{subtitle}</Dialog.Description>
+                <Dialog.Description className="mt-0.5 text-caption text-ink-faint">{subtitle}</Dialog.Description>
               ) : (
                 <Dialog.Description className="sr-only">{title}</Dialog.Description>
               )}
@@ -139,20 +143,17 @@ export function ConfirmDialog({
       footer={
         <>
           <Dialog.Close asChild>
-            <button className="rounded-[10px] px-4 py-2.5 text-[13.5px] font-semibold text-ink-soft hover:bg-paper-sunken">Cancel</button>
+            <Button variant="ghost">Cancel</Button>
           </Dialog.Close>
-          <button
+          <Button
+            variant={variant === "danger" ? "danger" : "primary"}
             onClick={() => {
               onConfirm();
               onOpenChange(false);
             }}
-            className={cn(
-              "rounded-[10px] px-4 py-2.5 text-[13.5px] font-semibold text-white",
-              variant === "danger" ? "bg-danger hover:opacity-90" : "bg-ink hover:opacity-90",
-            )}
           >
             {confirmLabel}
-          </button>
+          </Button>
         </>
       }
     >

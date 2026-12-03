@@ -15,7 +15,7 @@ export function PaidFrom({ bill, friend, className }: { bill: Bill; friend: stri
   const you = bill.direction === "they_owe_you";
   const label = you ? (bill.paidFromAccountName ?? "Your account") : `${friend} paid`;
   return (
-    <span className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-paper-sunken px-2 py-0.5 text-[12px] text-ink-soft", className)} title={you ? `You paid this from ${label}` : `${friend} paid this bill`}>
+    <span className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-paper-sunken px-2 py-0.5 text-caption text-ink-soft", className)} title={you ? `You paid this from ${label}` : `${friend} paid this bill`}>
       <i className={cn("inline-block h-2 w-2 shrink-0 rounded-full", you ? "bg-info" : "bg-negative")} />
       <span className="truncate">{label}</span>
     </span>
@@ -98,7 +98,7 @@ export function BillPicker({ open, onOpenChange, friend, bills, selected, only, 
       fullOnMobile
       footer={
         <>
-          <div className="mr-auto min-w-0 self-center text-[12.5px] text-ink-soft" aria-live="polite">
+          <div className="mr-auto min-w-0 self-center text-caption text-ink-soft" aria-live="polite">
             <b className="text-ink">{count} selected</b>
             {sum("they_owe_you") > 0 && <> · <span className="ledger-figure">{formatCurrency(sum("they_owe_you"), true)}</span> owed to you</>}
             {sum("you_owe_them") > 0 && <> · <span className="ledger-figure">{formatCurrency(sum("you_owe_them"), true)}</span> you owe</>}
@@ -132,7 +132,7 @@ export function BillPicker({ open, onOpenChange, friend, bills, selected, only, 
                   type="button"
                   aria-pressed={filter === f.value}
                   onClick={() => setFilter(f.value)}
-                  className={cn("min-h-11 rounded-full border px-3.5 text-[12.5px] font-medium", filter === f.value ? "border-ink bg-ink text-paper dark:border-accent dark:bg-accent dark:text-accent-ink" : "border-line bg-paper-sunken text-ink-soft")}
+                  className={cn("min-h-11 rounded-full border px-3.5 text-caption font-medium", filter === f.value ? "border-ink bg-ink text-paper dark:border-accent dark:bg-accent dark:text-accent-ink" : "border-line bg-paper-sunken text-ink-soft")}
                 >
                   {f.label}
                 </button>
@@ -142,7 +142,7 @@ export function BillPicker({ open, onOpenChange, friend, bills, selected, only, 
         </div>
 
         {sections.length === 0 ? (
-          <p className="px-5 py-8 text-center text-[13px] text-ink-faint">{ordered.length === 0 ? "No open bills." : "No bills match."}</p>
+          <p className="px-5 py-8 text-center text-callout text-ink-faint">{ordered.length === 0 ? "No open bills." : "No bills match."}</p>
         ) : (
           sections.map(({ dir, list }) => {
             const allTicked = list.every((b) => ticked.has(b.entryId));
@@ -150,9 +150,9 @@ export function BillPicker({ open, onOpenChange, friend, bills, selected, only, 
             return (
               <section key={dir} aria-label={dir === "they_owe_you" ? `${friend.name} owes you` : `You owe ${friend.name}`}>
                 <div className={cn("flex items-center justify-between gap-3 border-b border-line px-5 py-1.5", tone)}>
-                  <span className="text-[11.5px] font-bold uppercase tracking-wide">{dir === "they_owe_you" ? `${friend.name} owes you` : `You owe ${friend.name}`}</span>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[12.5px] text-ink-soft">
-                    <Checkbox checked={allTicked} onChange={() => toggleSide(list)} aria-label={`Select all ${dir === "they_owe_you" ? "owed to you" : "you owe"}`} />
+                  <span className="text-micro font-bold uppercase tracking-wide">{dir === "they_owe_you" ? `${friend.name} owes you` : `You owe ${friend.name}`}</span>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-caption text-ink-soft">
+                    <Checkbox checked={allTicked} indeterminate={!allTicked && list.some((b) => ticked.has(b.entryId))} onChange={() => toggleSide(list)} aria-label={`Select all ${dir === "they_owe_you" ? "owed to you" : "you owe"}`} />
                     Select all
                   </label>
                 </div>
@@ -162,13 +162,13 @@ export function BillPicker({ open, onOpenChange, friend, bills, selected, only, 
                       <label className="flex min-h-14 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2">
                         <Checkbox checked={ticked.has(b.entryId)} onChange={() => toggle(b.entryId)} aria-label={`Choose ${b.description}`} />
                         <span className="min-w-[9rem] flex-1">
-                          <span className="block truncate text-[13.5px] font-semibold">{b.description}</span>
-                          <span className="block text-[12px] text-ink-faint">
+                          <span className="block truncate text-callout font-semibold">{b.description}</span>
+                          <span className="block text-caption text-ink-faint">
                             {formatDate(b.date)}{b.paid + b.matched > 0 ? ` · ${formatCurrency(b.amount, true)} total` : ""}
                           </span>
                         </span>
                         <PaidFrom bill={b} friend={friend.name} className="max-sm:order-last max-sm:ml-8" />
-                        <span className="ledger-figure w-24 shrink-0 text-right text-[13.5px]">{formatCurrency(b.remaining, true)}</span>
+                        <span className="ledger-figure w-24 shrink-0 text-right text-callout">{formatCurrency(b.remaining, true)}</span>
                       </label>
                     </li>
                   ))}

@@ -69,14 +69,14 @@ export function AccountCard() {
   const account = useAuthStore((s) => s.account);
   const info = useQuery({ queryKey: ACCOUNT_KEY, queryFn: authService.myAccount });
   const row = (label: string, value: string) => (
-    <div className="flex items-baseline justify-between gap-4 py-2 text-[13.5px]">
+    <div className="flex items-baseline justify-between gap-4 py-2 text-callout">
       <dt className="text-ink-soft">{label}</dt>
       <dd className="text-right font-medium">{value}</dd>
     </div>
   );
   return (
     <Card>
-      <div className="mb-2 text-[14.5px] font-semibold">Account</div>
+      <div className="mb-2 text-body font-semibold">Account</div>
       <dl className="divide-y divide-line">
         {row("Email", account?.email ?? "—")}
         {info.data && (
@@ -125,8 +125,8 @@ export function SecurityQuestionCard() {
 
   return (
     <Card>
-      <div className="mb-1 text-[14.5px] font-semibold">Security question</div>
-      <p className="mb-4 text-[12.8px] text-ink-faint">Used to reset your password if you forget it.</p>
+      <div className="mb-1 text-body font-semibold">Security question</div>
+      <p className="mb-4 text-caption text-ink-faint">Used to reset your password if you forget it.</p>
       <div className="grid grid-cols-1 gap-4">
         <FormField label="Question">
           <Select aria-label="Question" value={String(chosen)} onChange={(e) => setQuestionId(Number(e.target.value))}>
@@ -140,7 +140,7 @@ export function SecurityQuestionCard() {
           <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </FormField>
       </div>
-      {error && <div role="alert" className="mt-3 text-[12.5px] text-danger">{error}</div>}
+      {error && <div role="alert" className="mt-3 text-caption text-danger">{error}</div>}
       <div className="mt-4"><Button onClick={submit} disabled={saving}>{saving ? "Saving…" : "Update question"}</Button></div>
     </Card>
   );
@@ -175,8 +175,8 @@ export function DeleteAccountCard() {
 
   return (
     <Card className="border-danger/40">
-      <div className="mb-1 text-[14.5px] font-semibold">Delete my account</div>
-      <p className="mb-4 text-[12.8px] text-ink-faint">
+      <div className="mb-1 text-body font-semibold">Delete my account</div>
+      <p className="mb-4 text-caption text-ink-faint">
         Your account is locked at once and your ledger is erased after {days} days. Until then an administrator can restore it.
         Download your data first if you want a copy.
       </p>
@@ -185,7 +185,7 @@ export function DeleteAccountCard() {
           <FormField label="Confirm with your password">
             <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </FormField>
-          {error && <div role="alert" className="text-[12.5px] text-danger">{error}</div>}
+          {error && <div role="alert" className="text-caption text-danger">{error}</div>}
           <div className="flex gap-2">
             <Button variant="danger" onClick={remove} disabled={busy}>{busy ? "Deleting…" : "Delete my account"}</Button>
             <Button variant="ghost" onClick={() => { setOpen(false); setPassword(""); }}>Cancel</Button>

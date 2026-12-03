@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { InlineEmpty } from "@/components/ui/primitives";
 import { Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { AmountInput } from "@/components/ui/form";
@@ -81,17 +82,17 @@ export function PairBoard({ friendName, youOwe, theyOwe, pairs, onAdd, onChange,
         onClick={() => tap(side, b)}
         style={small ? undefined : { height: ROW }}
         className={cn(
-          "flex w-full min-h-11 flex-col justify-between rounded-xl border-[1.5px] bg-paper-raised px-3 py-2 text-left transition-colors disabled:opacity-55",
+          "flex w-full min-h-11 flex-col justify-between rounded-panel border-[1.5px] bg-paper-raised px-3 py-2 text-left transition-colors disabled:opacity-55",
           selected && (tone === "warn" ? "border-warn bg-warn-soft" : "border-accent bg-accent-soft"),
           !selected && target && "border-accent border-dashed bg-accent-soft/50",
           !selected && !target && "border-line hover:bg-paper-sunken",
         )}
       >
-        <span className="flex justify-between gap-2 text-[13.5px] font-semibold">
+        <span className="flex justify-between gap-2 text-callout font-semibold">
           <span className="truncate">{b.description}</span>
           <span className="ledger-figure shrink-0">{formatCurrency(b.capacity, true)}</span>
         </span>
-        <span className="truncate text-[12px] text-ink-faint">
+        <span className="truncate text-caption text-ink-faint">
           {formatDate(b.date)} · {b.capacity > 0 ? "free to connect" : "fully connected"}
         </span>
       </button>
@@ -99,14 +100,14 @@ export function PairBoard({ friendName, youOwe, theyOwe, pairs, onAdd, onChange,
   };
 
   const heading = (text: string, tone: "warn" | "accent") => (
-    <div className={cn("mb-2 text-[11.5px] font-bold uppercase tracking-wide", tone === "warn" ? "text-warn" : "text-accent")}>{text}</div>
+    <div className={cn("mb-2 text-micro font-bold uppercase tracking-wide", tone === "warn" ? "text-warn" : "text-accent")}>{text}</div>
   );
 
   const empty = youOwe.length === 0 || theyOwe.length === 0;
 
   let picture;
   if (empty) {
-    picture = <p className="text-[13px] text-ink-faint">Connecting needs a bill each way: something you owe {friendName} and something {friendName} owes you.</p>;
+    picture = <p className="text-callout text-ink-faint">Connecting needs a bill each way: something you owe {friendName} and something {friendName} owes you.</p>;
   } else if (phone) {
     const first = picked == null;
     const showSide = first ? "left" : picked.side === "left" ? "right" : "left";
@@ -114,7 +115,7 @@ export function PairBoard({ friendName, youOwe, theyOwe, pairs, onAdd, onChange,
     const chosen = picked ? byId.get(picked.id) : null;
     picture = (
       <div>
-        <p className="mb-2 text-[13px] text-ink-soft">
+        <p className="mb-2 text-callout text-ink-soft">
           {first ? "1. Pick a bill you owe." : `2. ${chosen?.description} cancels which bill?`}
           {!first && (
             <button type="button" className="ml-2 min-h-11 font-semibold text-accent underline" onClick={() => setPicked(null)}>
@@ -149,7 +150,7 @@ export function PairBoard({ friendName, youOwe, theyOwe, pairs, onAdd, onChange,
             const y2 = centre(theyOwe.findIndex((b) => b.id === p.owedToMeId));
             if (y1 < 0 || y2 < 0) return null;
             return (
-              <span key={p.key} className="ledger-figure absolute left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-accent bg-paper-raised px-2 py-0.5 text-[11.5px] font-bold text-accent" style={{ top: 26 + (y1 + y2) / 2 }}>
+              <span key={p.key} className="ledger-figure absolute left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-accent bg-paper-raised px-2 py-0.5 text-micro font-bold text-accent" style={{ top: 26 + (y1 + y2) / 2 }}>
                 {formatCurrency(p.amount, true)}
               </span>
             );
@@ -165,14 +166,14 @@ export function PairBoard({ friendName, youOwe, theyOwe, pairs, onAdd, onChange,
 
   return (
     <div className="flex flex-col gap-4">
-      {!empty && !phone && <p className="text-[12.5px] text-ink-soft">Click a bill on the left, then the bill on the right it should cancel. No money moves.</p>}
+      {!empty && !phone && <p className="text-caption text-ink-soft">Click a bill on the left, then the bill on the right it should cancel. No money moves.</p>}
       {picture}
       <div>
-        <div className="mb-1 text-[11.5px] font-bold uppercase tracking-wide text-ink-faint">Connections</div>
+        <div className="mb-1 text-micro font-bold uppercase tracking-wide text-ink-faint">Connections</div>
         {pairs.length === 0 ? (
-          <p className="text-[12.5px] text-ink-faint">Nothing connected yet.</p>
+          <InlineEmpty>Nothing connected yet.</InlineEmpty>
         ) : (
-          <ul className="divide-y divide-dashed divide-line rounded-xl border border-line">
+          <ul className="divide-y divide-dashed divide-line rounded-panel border border-line">
             {pairs.map((p) => (
               <PairRow key={p.key} pair={p} youOweName={name(p.owedByMeId)} theyOweName={name(p.owedToMeId)} max={maxFor(p)} disabled={disabled} onChange={onChange} onRemove={onRemove} />
             ))}
@@ -195,10 +196,10 @@ function PairRow({ pair, youOweName, theyOweName, max, disabled, onChange, onRem
   };
   return (
     <li className="flex flex-wrap items-center gap-3 p-3">
-      <div className="min-w-0 flex-1 basis-40 text-[13px]">
+      <div className="min-w-0 flex-1 basis-40 text-callout">
         <span className="font-semibold">{youOweName}</span> cancels <span className="font-semibold">{theyOweName}</span>
         {pair.locked && (
-          <div className="mt-0.5 flex items-center gap-1 text-[12px] text-ink-faint">
+          <div className="mt-0.5 flex items-center gap-1 text-caption text-ink-faint">
             <Lock size={12} aria-hidden="true" /> A payment rests on this. Delete the payment to change it.
           </div>
         )}

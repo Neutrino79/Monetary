@@ -42,7 +42,7 @@ export function renderCell(id: ColumnId, t: Transaction, ctx: CellContext): Reac
       return (
         <div className="min-w-0">
           <div className={cn("font-semibold", ctx.fixed && "truncate")} title={ctx.fixed ? t.description : undefined}>{t.description}</div>
-          {!ctx.showsNotes && t.memo && <div title={t.memo} className="truncate text-[12px] text-ink-soft">{t.memo.split(/\r?\n/)[0]}</div>}
+          {!ctx.showsNotes && t.memo && <div title={t.memo} className="truncate text-caption text-ink-soft">{t.memo.split(/\r?\n/)[0]}</div>}
         </div>
       );
     case "type":
@@ -63,7 +63,7 @@ export function renderCell(id: ColumnId, t: Transaction, ctx: CellContext): Reac
       return t.tags.length > 0 ? (
         <div className="flex flex-wrap gap-1" aria-label="Tags">
           {t.tags.map((tag) => (
-            <span key={tag} className="rounded-full bg-paper-sunken px-2 py-px text-[11.5px] text-ink-soft">{tag}</span>
+            <span key={tag} className="rounded-full bg-paper-sunken px-2 py-px text-micro text-ink-soft">{tag}</span>
           ))}
         </div>
       ) : dash;
@@ -75,8 +75,8 @@ export function renderCell(id: ColumnId, t: Transaction, ctx: CellContext): Reac
       const style = BILL_STYLE[bill.tone];
       return (
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className={cn("rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold", style.className)}>{style.label}</span>
-          {bill.left > 0 && <span className="text-[11.5px] text-ink-soft">{formatCurrency(bill.left)} left</span>}
+          <span className={cn("rounded-full px-2.5 py-0.5 text-micro font-semibold", style.className)}>{style.label}</span>
+          {bill.left > 0 && <span className="text-micro text-ink-soft">{formatCurrency(bill.left)} left</span>}
         </span>
       );
     }

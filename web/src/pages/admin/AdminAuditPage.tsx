@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Download, ScrollText } from "lucide-react";
-import { EmptyState, Skeleton } from "@/components/ui/primitives";
+import { EmptyState, SkeletonTable } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/form";
 import { useToast } from "@/components/ui/Toast";
@@ -60,7 +60,7 @@ export function AdminAuditPage() {
   const filterCount = (who ? 1 : 0) + (category ? 1 : 0) + (range ? 1 : 0);
   const reset = () => { setWho(""); setCategory(""); setRange(""); setPage(0); };
 
-  if (q.isLoading) return <Skeleton className="h-48 w-full" />;
+  if (q.isLoading) return <SkeletonTable rows={6} />;
   if (q.isError) return <p role="alert" className="text-danger">Couldn&apos;t load the audit log.</p>;
 
   return (
@@ -107,10 +107,10 @@ export function AdminAuditPage() {
                   return (
                     <li key={e.id} className="flex items-start gap-3 border-b border-line py-3 last:border-b-0">
                       <Person name={p.actor} size={30} />
-                      <div className="min-w-0 flex-1 text-[13px]">
+                      <div className="min-w-0 flex-1 text-callout">
                         <div><b className="font-semibold">{p.actor}</b> {p.verb}{p.target && <>: <b className="font-semibold">{p.target}</b></>}</div>
-                        {p.extra && <div className="truncate text-[12px] text-ink-faint">{p.extra}</div>}
-                        <div className="text-[12px] text-ink-faint">{w.day} {w.time}{e.ip ? ` · ${e.ip}` : ""}</div>
+                        {p.extra && <div className="truncate text-caption text-ink-faint">{p.extra}</div>}
+                        <div className="text-caption text-ink-faint">{w.day} {w.time}{e.ip ? ` · ${e.ip}` : ""}</div>
                       </div>
                     </li>
                   );
@@ -138,7 +138,7 @@ export function AdminAuditPage() {
           </>
         )}
       </TableCard>
-      {total > LOADED && <p className="text-[12.5px] text-ink-faint">Filters apply to the latest {LOADED} of {total} entries. The CSV export has everything.</p>}
+      {total > LOADED && <p className="text-caption text-ink-faint">Filters apply to the latest {LOADED} of {total} entries. The CSV export has everything.</p>}
     </div>
   );
 }

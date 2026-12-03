@@ -53,12 +53,12 @@ export function TemporaryPasswordDialog({
       size="sm"
       footer={<Button onClick={() => { setCopied(false); onClose(); }}>I have passed it on</Button>}
     >
-      <div className="mb-3 flex items-start gap-2 rounded-[10px] bg-warn-soft px-3 py-3 text-[12.8px] text-warn">
+      <div className="mb-3 flex items-start gap-2 rounded-control bg-warn-soft px-3 py-3 text-caption text-warn">
         <TriangleAlert size={15} className="mt-0.5 flex-none" />
         This is shown only once. Share it with the user privately; they must choose their own password at first sign-in.
       </div>
       <div className="flex items-center gap-2">
-        <code data-testid="temporary-password" className="flex-1 select-all rounded-[10px] bg-paper-sunken px-3 py-2.5 font-mono text-[14px]">
+        <code data-testid="temporary-password" className="flex-1 select-all rounded-control bg-paper-sunken px-3 py-2.5 font-mono text-body">
           {password}
         </code>
         <Button variant="secondary" size="sm" onClick={copy} aria-label="Copy password">
@@ -126,7 +126,7 @@ export function Person({ name, size = 32 }: { name: string; size?: number }) {
 
 /** One line under the page title in the top bar: what this page is for. */
 export function PageIntro({ children }: { children: ReactNode }) {
-  return <p className="text-[13.5px] text-ink-soft">{children}</p>;
+  return <p className="text-callout text-ink-soft">{children}</p>;
 }
 
 /** A small "Coming soon" tag for features that are planned but not built yet. */
