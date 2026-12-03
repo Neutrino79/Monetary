@@ -2,7 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Checkbox } from '@/components/ui/Checkbox'
-import { InlineEmpty, SkeletonChart, SkeletonTable } from '@/components/ui/primitives'
+import { PageScrollbar } from '@/components/ui/PageScrollbar'
+import { Badge, InlineEmpty, SkeletonChart, SkeletonTable } from '@/components/ui/primitives'
 
 describe('Checkbox', () => {
   it('is still a real checkbox: labelled, toggles by click and by label', async () => {
@@ -49,5 +50,19 @@ describe('loading and empty placeholders', () => {
   it('InlineEmpty renders its message', () => {
     render(<InlineEmpty>Nothing here yet.</InlineEmpty>)
     expect(screen.getByText('Nothing here yet.')).toBeInTheDocument()
+  })
+})
+
+describe('Badge', () => {
+  it('has one fixed height so chips look the same in a short row and a tall one', () => {
+    render(<Badge>Expense</Badge>)
+    expect(screen.getByText('Expense')).toHaveClass('h-[22px]', 'leading-none')
+  })
+})
+
+describe('PageScrollbar', () => {
+  it('draws nothing where the page cannot report a mouse-style pointer (the native bar stays)', () => {
+    const { container } = render(<PageScrollbar />)
+    expect(container).toBeEmptyDOMElement()
   })
 })

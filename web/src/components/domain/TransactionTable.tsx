@@ -551,7 +551,7 @@ function TransactionTableInner({
                         {!folded && (
                           <tr onClick={() => setSelectedTxn(t)} className="cursor-pointer border-b border-line last:border-b-0 hover:bg-paper-sunken">
                             {visible.map((c) => (
-                              <td key={c.id} className={cn("px-4 py-3", c.align === "right" && "text-right", sized && "overflow-hidden", !sized && c.id === "description" && "max-w-80")}>
+                              <td key={c.id} className={cn("px-4 py-3 align-middle", c.align === "right" && "text-right", sized && "overflow-hidden", !sized && c.id === "description" && "max-w-80")}>
                                 {renderCell(c.id, t, { lookups, fixed: sized, showsNotes: visible.some((v) => v.id === "notes") })}
                               </td>
                             ))}
