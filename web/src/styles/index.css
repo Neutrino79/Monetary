@@ -214,13 +214,10 @@
   /* Continuous ("squircle") corners, the curve Apple uses, wherever the browser supports `corner-shape`
      (Chrome and Edge 139+); everywhere else the corners are ordinary circular arcs. Circles and pills stay round. */
   @supports (corner-shape: squircle) {
-    *,
-    *::before,
-    *::after {
+    /* Not on boxes that clip their contents (tables, scrolling panels): a squircle clip is slower to draw, and
+       on a long page that cost is paid on every scrolled frame. Those keep the ordinary round corner. */
+    [class*="rounded-"]:not(.rounded-full, .overflow-hidden, .overflow-auto, .overflow-y-auto) {
       corner-shape: squircle;
-    }
-    .rounded-full {
-      corner-shape: round;
     }
   }
   /* Anything you can point at eases between its states instead of snapping. */
@@ -319,7 +316,7 @@
   }
   /* A page or panel arriving: a short rise and fade. */
   .enter {
-    animation: enter var(--duration-slow) var(--ease-out-soft) both;
+    animation: enter var(--duration-slow) var(--ease-out-soft) backwards;
   }
   @keyframes enter {
     from {

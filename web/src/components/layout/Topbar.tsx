@@ -25,7 +25,7 @@ export function Topbar({
   const navItem = (admin ? ALL_ADMIN_NAV_ITEMS : ALL_NAV_ITEMS).find((i) => i.path === base);
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-line bg-paper/88 px-6 backdrop-blur-sm max-[980px]:px-3 max-[980px]:gap-2">
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-line bg-paper px-6 max-[980px]:px-3 max-[980px]:gap-2">
       <button
         onClick={onOpenMobileNav}
         aria-label="Open navigation"

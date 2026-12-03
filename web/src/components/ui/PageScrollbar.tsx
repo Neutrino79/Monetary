@@ -10,82 +10,107 @@ const MIN_THUMB = 36;
  * for the page is hidden (see index.css) and this slim thumb floats over the right edge: it shows while you scroll
  * or point at the edge, fades away after, and can be dragged. Scrolling itself is still the browser's, so wheel,
  * keys, touch and find-in-page behave as ever. Touch devices keep their native overlay bars and render nothing here.
+ *
+ * It is cheap on purpose: scroll events only schedule one animation frame, and the thumb is moved with a transform
+ * written straight to the element, so scrolling never causes a React render or a layout.
  */
 export function PageScrollbar() {
   const [enabled] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(hover: hover) and (pointer: fine)").matches === true);
+  const track = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLDivElement>(null);
-  const hideTimer = useRef<number>(0);
-  const drag = useRef<{ startY: number; startScroll: number } | null>(null);
-  const [active, setActive] = useState(false);
-  const [hot, setHot] = useState(false);
-  const [geometry, setGeometry] = useState<{ top: number; height: number } | null>(null);
 
   useEffect(() => {
-    if (!enabled) return;
+    const el = thumb.current;
+    const strip = track.current;
+    if (!enabled || !el || !strip) return;
     const root = document.scrollingElement ?? document.documentElement;
-    const measure = () => {
-      const locked = document.body.hasAttribute("data-scroll-locked");
+    let frame = 0;
+    let hideTimer = 0;
+    let dragging: { startY: number; startScroll: number } | null = null;
+    let hovering = false;
+    let height = 0;
+
+    const show = (on: boolean) => {
+      el.dataset.show = on ? "true" : "false";
+    };
+    const render = () => {
+      frame = 0;
       const view = window.innerHeight;
       const total = root.scrollHeight;
-      if (locked || total <= view + 1) return setGeometry(null);
-      const height = Math.max(MIN_THUMB, (view / total) * view);
-      const top = (root.scrollTop / (total - view)) * (view - height);
-      setGeometry({ top, height });
+      if (document.body.hasAttribute("data-scroll-locked") || total <= view + 1) {
+        strip.style.display = "none";
+        return;
+      }
+      strip.style.display = "";
+      height = Math.max(MIN_THUMB, (view / total) * view);
+      el.style.height = `${height}px`;
+      el.style.transform = `translate3d(0, ${(root.scrollTop / (total - view)) * (view - height)}px, 0)`;
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(render);
     };
     const wake = () => {
-      measure();
-      setActive(true);
-      window.clearTimeout(hideTimer.current);
-      hideTimer.current = window.setTimeout(() => setActive(false), 900);
+      schedule();
+      show(true);
+      window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(() => !hovering && !dragging && show(false), 900);
     };
-    measure();
+
+    const onDown = (e: PointerEvent) => {
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      dragging = { startY: e.clientY, startScroll: root.scrollTop };
+      show(true);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!dragging) return;
+      const travel = window.innerHeight - height;
+      root.scrollTop = dragging.startScroll + ((e.clientY - dragging.startY) / travel) * (root.scrollHeight - window.innerHeight);
+    };
+    const onUp = () => {
+      dragging = null;
+      wake();
+    };
+    const onEnter = () => {
+      hovering = true;
+      show(true);
+    };
+    const onLeave = () => {
+      hovering = false;
+      wake();
+    };
+
+    render();
     window.addEventListener("scroll", wake, { passive: true });
-    window.addEventListener("resize", measure);
-    const resize = new ResizeObserver(measure);
+    window.addEventListener("resize", schedule);
+    el.addEventListener("pointerdown", onDown);
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerup", onUp);
+    el.addEventListener("pointercancel", onUp);
+    strip.addEventListener("pointerenter", onEnter);
+    strip.addEventListener("pointerleave", onLeave);
+    const resize = new ResizeObserver(schedule);
     resize.observe(document.body);
-    const lock = new MutationObserver(measure);
+    const lock = new MutationObserver(schedule);
     lock.observe(document.body, { attributes: true, attributeFilter: ["data-scroll-locked"] });
     return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(hideTimer);
       window.removeEventListener("scroll", wake);
-      window.removeEventListener("resize", measure);
+      window.removeEventListener("resize", schedule);
       resize.disconnect();
       lock.disconnect();
-      window.clearTimeout(hideTimer.current);
     };
   }, [enabled]);
 
-  if (!enabled || !geometry) return null;
-
-  const root = document.scrollingElement ?? document.documentElement;
-  const onPointerDown = (e: React.PointerEvent) => {
-    e.preventDefault();
-    thumb.current?.setPointerCapture(e.pointerId);
-    drag.current = { startY: e.clientY, startScroll: root.scrollTop };
-    setActive(true);
-  };
-  const onPointerMove = (e: React.PointerEvent) => {
-    if (!drag.current) return;
-    const view = window.innerHeight;
-    const travel = view - geometry.height;
-    const scrollable = root.scrollHeight - view;
-    root.scrollTop = drag.current.startScroll + ((e.clientY - drag.current.startY) / travel) * scrollable;
-  };
-  const onPointerUp = () => {
-    drag.current = null;
-  };
-  const shown = active || hot || drag.current !== null;
-
+  if (!enabled) return null;
   return (
     // A wider invisible strip on the edge makes the thin thumb easy to find and grab.
-    <div aria-hidden="true" className="fixed bottom-0 right-0 top-0 z-[60] w-4" onPointerEnter={() => setHot(true)} onPointerLeave={() => setHot(false)}>
+    <div ref={track} aria-hidden="true" style={{ display: "none" }} className="fixed bottom-0 right-0 top-0 z-[60] w-3">
       <div
         ref={thumb}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        style={{ top: geometry.top, height: geometry.height }}
-        className={`absolute right-[3px] w-[6px] touch-none rounded-full bg-ink/30 transition-[opacity,width,background-color] duration-200 hover:w-[8px] hover:bg-ink/45 ${shown ? "opacity-100" : "opacity-0"} ${hot ? "w-[8px]" : ""}`}
+        data-show="false"
+        className="absolute right-[2px] top-0 w-[4px] touch-none rounded-full bg-ink/30 opacity-0 will-change-transform transition-[opacity,width] duration-200 hover:w-[6px] hover:bg-ink/45 data-[show=true]:opacity-100"
       />
     </div>
   );

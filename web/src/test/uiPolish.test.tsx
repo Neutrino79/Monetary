@@ -56,7 +56,7 @@ describe('loading and empty placeholders', () => {
 describe('Badge', () => {
   it('has one fixed height so chips look the same in a short row and a tall one', () => {
     render(<Badge>Expense</Badge>)
-    expect(screen.getByText('Expense')).toHaveClass('h-[22px]', 'leading-none')
+    expect(screen.getByText('Expense')).toHaveClass('h-5', 'leading-none')
   })
 })
 
