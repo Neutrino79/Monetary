@@ -35,9 +35,9 @@ export function AccountStatusNotice({ code, reason, onBack, onRequestAgain }: {
   const copy = COPY[code];
   return (
     <>
-      <h1 className="mb-1 text-[19px] font-semibold">{copy.title}</h1>
-      <p className="mb-4 text-[12.8px] text-ink-faint">{copy.body}</p>
-      {reason && <p className="mb-4 rounded-[10px] bg-paper-sunken px-3 py-3 text-[12.8px]">Reason given: {reason}</p>}
+      <h1 className="mb-1 text-heading font-semibold">{copy.title}</h1>
+      <p className="mb-4 text-caption text-ink-faint">{copy.body}</p>
+      {reason && <p className="mb-4 rounded-control bg-paper-sunken px-3 py-3 text-caption">Reason given: {reason}</p>}
       {code === "AccountRejected" && onRequestAgain && (
         <Button block className="mb-2" onClick={onRequestAgain}>Request again</Button>
       )}

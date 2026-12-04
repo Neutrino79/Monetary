@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Users } from "lucide-react";
-import { EmptyState, Skeleton } from "@/components/ui/primitives";
+import { EmptyState, SkeletonRows } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Select } from "@/components/ui/form";
@@ -107,10 +107,10 @@ export function AdminUsersPage() {
     <div className="flex min-w-0 items-center gap-3">
       <Person name={u.name} />
       <div className="min-w-0">
-        <Link to={`/admin/users/${u.id}`} className="block truncate text-[14px] font-semibold hover:underline">{u.name}</Link>
-        <div className="truncate text-[12px] text-ink-soft">{u.email}</div>
+        <Link to={`/admin/users/${u.id}`} className="block truncate text-body font-semibold hover:underline">{u.name}</Link>
+        <div className="truncate text-caption text-ink-soft">{u.email}</div>
         {(u.mustChangePassword || isLocked(u)) && (
-          <div className="mt-0.5 flex gap-2 text-[11.5px]">
+          <div className="mt-0.5 flex gap-2 text-micro">
             {u.mustChangePassword && <span className="text-ink-faint">Temporary password</span>}
             {isLocked(u) && <span className="font-semibold text-danger">Locked</span>}
           </div>
@@ -118,7 +118,7 @@ export function AdminUsersPage() {
       </div>
     </div>
   );
-  const action = (u: AdminUser) => (u.id === selfId ? <span className="text-[12px] text-ink-faint">You</span> : <UserActions user={u} isSelf={false} onIssued={setIssued} />);
+  const action = (u: AdminUser) => (u.id === selfId ? <span className="text-caption text-ink-faint">You</span> : <UserActions user={u} isSelf={false} onIssued={setIssued} />);
 
   return (
     <div className="flex flex-col gap-5">
@@ -160,7 +160,7 @@ export function AdminUsersPage() {
                 </Button>
                 {picked.size > 0 && (
                   <>
-                    <span className="text-[13px] font-medium">{picked.size} selected</span>
+                    <span className="text-callout font-medium">{picked.size} selected</span>
                     <Button size="sm" variant="danger" disabled={purge.isPending} onClick={() => setConfirmPurge(true)}>Delete selected now…</Button>
                     <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>Clear</Button>
                   </>
@@ -169,7 +169,7 @@ export function AdminUsersPage() {
             )}
             {!onPendingTab && picked.size > 0 && (
               <div role="toolbar" aria-label="Bulk actions" className="flex flex-wrap items-center gap-2">
-                <span className="text-[13px] font-medium">{picked.size} selected</span>
+                <span className="text-callout font-medium">{picked.size} selected</span>
                 <Button size="sm" variant="secondary" disabled={bulk.isPending} onClick={() => runBulk("suspend")}>Suspend</Button>
                 <Button size="sm" variant="secondary" disabled={bulk.isPending} onClick={() => runBulk("reactivate")}>Reactivate</Button>
                 <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>Clear</Button>
@@ -179,7 +179,7 @@ export function AdminUsersPage() {
 
           <TableCard>
             {q.isLoading ? (
-              <div className="flex flex-col gap-2 p-5">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-11 rounded-[10px]" />)}</div>
+              <SkeletonRows count={4} className="p-5" />
             ) : q.isError ? (
               <p role="alert" className="p-5 text-danger">Couldn&apos;t load users.</p>
             ) : rows.length === 0 ? (
@@ -194,7 +194,7 @@ export function AdminUsersPage() {
                           <Checkbox aria-label={`Select ${u.name}`} className="mt-2.5" checked={picked.has(u.id)} onChange={() => toggle(u.id)} />
                           <div className="min-w-0 flex-1">{userCell(u)}</div>
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pl-7 text-[12.5px] text-ink-soft">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pl-7 text-caption text-ink-soft">
                           <StatusBadge status={u.status} />
                           {deletionNote(u) && <span className="text-ink-faint">{deletionNote(u)}</span>}
                           <span data-testid={`role-${u.id}`}>{ROLE_LABEL[u.role]}</span>
@@ -210,7 +210,7 @@ export function AdminUsersPage() {
                     label="Users"
                     head={
                       <>
-                        <Th className="w-12"><Checkbox aria-label="Select all on this page" checked={allShown} onChange={() => setPicked(allShown ? new Set() : new Set(shown.map((u) => u.id)))} /></Th>
+                        <Th className="w-12"><Checkbox aria-label="Select all on this page" checked={allShown} indeterminate={!allShown && shown.some((u) => picked.has(u.id))} onChange={() => setPicked(allShown ? new Set() : new Set(shown.map((u) => u.id)))} /></Th>
                         <Th>User</Th><Th>Status</Th><Th>Role</Th><Th>Last activity</Th><Th>Ledger</Th><Th align="right">Action</Th>
                       </>
                     }
@@ -221,7 +221,7 @@ export function AdminUsersPage() {
                         <td className={tdClass}>{userCell(u)}</td>
                         <td className={tdClass}>
                           <StatusBadge status={u.status} />
-                          {deletionNote(u) && <div className="mt-1 text-[11.5px] text-ink-faint">{deletionNote(u)}</div>}
+                          {deletionNote(u) && <div className="mt-1 text-micro text-ink-faint">{deletionNote(u)}</div>}
                         </td>
                         <td className={`${tdClass} text-ink-soft`} data-testid={`role-${u.id}`}>{ROLE_LABEL[u.role]}</td>
                         <td className={`${tdClass} whitespace-nowrap text-ink-soft`}>{ago(u.lastActivityAt)}</td>

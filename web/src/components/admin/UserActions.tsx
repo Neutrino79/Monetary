@@ -19,7 +19,7 @@ export function isLocked(user: AdminUser): boolean {
 
 type Pending = null | "reject" | "suspend" | "delete" | "reset" | "revoke" | "role";
 
-const itemClass = "flex w-full cursor-pointer items-center rounded-[8px] px-3 py-2 text-[13px] outline-none data-[highlighted]:bg-paper-sunken";
+const itemClass = "flex w-full cursor-pointer items-center rounded-control px-3 py-2 text-callout outline-none data-[highlighted]:bg-paper-sunken";
 
 /**
  * The actions an administrator can take on one account. Only moves the server allows for the
@@ -79,7 +79,7 @@ export function UserActions({ user, isSelf, onIssued }: { user: AdminUser; isSel
           <IconButton aria-label={`More actions for ${user.name}`}><MoreHorizontal size={17} /></IconButton>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content align="end" className="z-[90] min-w-48 rounded-[12px] border border-line bg-paper-raised p-1 shadow-xl">
+          <DropdownMenu.Content align="end" className="z-[90] min-w-48 rounded-card border border-line bg-paper-raised p-1 shadow-pop">
             {canSuspend && <DropdownMenu.Item className={itemClass} onSelect={() => setPending("suspend")}>Suspend…</DropdownMenu.Item>}
             {canReset && (
               <DropdownMenu.Item className={itemClass} onSelect={() => setPending("reset")}>Reset password…</DropdownMenu.Item>

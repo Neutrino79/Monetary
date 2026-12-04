@@ -16,7 +16,7 @@ export function MobileTabbar() {
             key={path}
             to={path}
             end={item.end}
-            className={({ isActive }) => cn("flex flex-1 flex-col items-center gap-0.5 py-1.5 text-[10px] text-ink-faint", isActive && "text-accent")}
+            className={({ isActive }) => cn("flex flex-1 flex-col items-center gap-0.5 py-1.5 text-micro text-ink-faint", isActive && "text-accent")}
           >
             <item.icon size={19} />
             <span>{admin && path === "/dashboard" ? "My ledger" : item.label.split(" ")[0]}</span>

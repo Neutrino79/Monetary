@@ -515,6 +515,30 @@ without Category; the saved layout still lists every column. In the Columns menu
 then the hidden ones; a header can also be dragged sideways to move its column. Phones keep their list and
 ignore the layout.
 
+### Visual design system (web)
+
+The look is defined once, in `web/src/styles/index.css`, and used through names rather than numbers:
+
+- **Corners** come in five steps: `rounded-chip` (6px, checkboxes and swatches), `rounded-control` (10px, buttons,
+  inputs, menu rows), `rounded-panel` (14px, blocks inside a card and popovers), `rounded-card` (18px, cards and tables)
+  and `rounded-sheet` (24px, dialogs and drawers). A shape inside another steps down one level. Where the browser
+  supports `corner-shape` (Chrome and Edge 139+) every rounded corner is drawn as a continuous "squircle"; elsewhere
+  they are ordinary arcs. `rounded-full` stays a true circle or pill.
+  The five steps and the curve are one user setting (Settings > Appearance > Corners, preference key `ui.corners`):
+  six styles (smooth, smooth larger, pill controls, classic round, soft round, crisp) set `data-corners` on `<html>`,
+  and the matching block in `index.css` redefines the `--radius-*` tokens and `--corner-shape`, so every control
+  follows. The ids live in `web/src/lib/preferences/corners.ts` and must match the CSS.
+- **Type** is eight sizes: `text-micro`, `caption`, `callout`, `body`, `subhead`, `title`, `heading`, `display`.
+  Weight, not extra sizes, carries the rest of the hierarchy.
+- **Elevation** is `shadow-lift`, `shadow-pop` and `shadow-sheet`; the popover and sheet shadows include a hairline
+  so surfaces still read in dark mode.
+- **Motion** uses one easing (`ease-out-soft`) and three durations (`--duration-fast|base|slow`). Interactive
+  elements ease between states by default, dialogs fade over a softly blurred backdrop, a page arrives with a short
+  rise (`.enter`), and `prefers-reduced-motion` switches all of it off.
+- **Shared pieces**: `Checkbox` (a drawn checkbox over a real input, with an indeterminate state), `Skeleton`,
+  `SkeletonRows|Table|Chart|Cards` for loading, `EmptyState` / `InlineEmpty` for nothing-here-yet, and `ErrorState`.
+  New screens use these instead of one-off markup, so every loading, empty and error state looks the same.
+
 ## 9. API authentication
 
 The owner is bootstrapped through `POST /api/v0.5/setup/init`. Subsequent API

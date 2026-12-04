@@ -19,7 +19,8 @@ export function AppShell() {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const theme = useUiStore((s) => s.theme);
   const demo = useBranding().demo;
-  const admin = isAdminPath(useLocation().pathname);
+  const location = useLocation();
+  const admin = isAdminPath(location.pathname);
   const scrollingDown = useScrollingDown();
   useRecordLastVisited();
 
@@ -29,7 +30,7 @@ export function AppShell() {
         <Sidebar mobileOpen={mobileNavOpen} onCloseMobile={() => setMobileNavOpen(false)} />
         <div className="flex min-w-0 flex-1 flex-col">
           {demo && (
-            <div role="status" className="bg-info-soft px-4 py-1.5 text-center text-[12px] font-medium text-info">
+            <div role="status" className="bg-info-soft px-4 py-1.5 text-center text-caption font-medium text-info">
               Demo mode: sample data for trying things out. Don&apos;t enter anything real.
             </div>
           )}
@@ -38,7 +39,10 @@ export function AppShell() {
             onOpenCommandPalette={() => setPaletteOpen(true)}
           />
           <main className="mx-auto w-full max-w-330 min-w-0 flex-1 p-6 max-[980px]:p-4 max-[980px]:pb-24">
-            <Outlet />
+            {/* Keyed by path so each page arrives with a short rise-and-fade rather than snapping in. */}
+            <div key={location.pathname} className="enter">
+              <Outlet />
+            </div>
           </main>
         </div>
       </div>
@@ -50,7 +54,7 @@ export function AppShell() {
           onClick={() => setQuickAddOpen(true)}
           aria-label="Add transaction"
           className={cn(
-            "fixed bottom-20 right-5 z-30 hidden h-14 w-14 items-center justify-center rounded-full bg-ink text-paper shadow-2xl transition-[transform,opacity] duration-200 max-[980px]:flex",
+            "fixed bottom-20 right-5 z-30 hidden h-14 w-14 items-center justify-center rounded-full bg-ink text-paper shadow-sheet transition-[transform,opacity] duration-200 max-[980px]:flex",
             scrollingDown && "pointer-events-none translate-y-24 opacity-0 focus-visible:pointer-events-auto focus-visible:translate-y-0 focus-visible:opacity-100",
           )}
         >

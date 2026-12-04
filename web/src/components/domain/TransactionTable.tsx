@@ -13,7 +13,7 @@ import { monthLabel, rangeLabel, rangeToFilters, type DateRange } from "@/lib/ut
 import { TXN_TYPE_META } from "@/lib/utils/entityVisuals";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/form";
-import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/primitives";
+import { EmptyState, ErrorState, SkeletonTable } from "@/components/ui/primitives";
 import { ControlStrip, FilterField, StripDate, StripFilters, StripGroup, StripRestored, StripSearch, type GroupOption } from "@/components/list/ControlStrip";
 import { TxnBadge, TxnAmount } from "./chips";
 import { ColumnsMenu } from "@/components/list/ColumnsMenu";
@@ -355,7 +355,7 @@ function TransactionTableInner({
   return (
     <div>
       <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-3">
-        <h1 className="mr-auto text-2xl font-semibold">{title}</h1>
+        <h1 className="mr-auto text-display font-semibold">{title}</h1>
         <p className="sr-only">{description}</p>
 
         <ControlStrip className="order-last w-full sm:order-none sm:w-auto">
@@ -452,12 +452,12 @@ function TransactionTableInner({
       {headerExtra}
 
       {groupBy === "tag" && (
-        <p className="mb-3 text-[12.5px] text-ink-faint">A transaction with several tags is listed under each of them, so group counts can add up to more than the total.</p>
+        <p className="mb-3 text-caption text-ink-faint">A transaction with several tags is listed under each of them, so group counts can add up to more than the total.</p>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-line bg-paper-raised">
+      <div className="overflow-hidden rounded-card border border-line bg-paper-raised">
         {query.isLoading || !verified ? (
-          <SkeletonRows count={5} className="p-5" />
+          <SkeletonTable rows={8} className="rounded-none border-0" />
         ) : query.isError ? (
           <div className="p-5">
             <ErrorState title="Couldn't load transactions" error={query.error} onRetry={() => void query.refetch()} />
@@ -482,7 +482,7 @@ function TransactionTableInner({
             {!isPhone && (
             <div className="overflow-x-auto">
               <table
-                className={cn("w-full border-collapse text-[13.3px]", sized && "table-fixed")}
+                className={cn("w-full border-collapse text-callout", sized && "table-fixed")}
                 style={sized ? undefined : { minWidth: Math.max(704, visible.reduce((sum, c) => sum + c.minWidth, 0)) }}
               >
                 {sized && (
@@ -542,8 +542,8 @@ function TransactionTableInner({
                               >
                                 <ChevronDown size={14} aria-hidden className={cn("flex-none text-ink-faint transition-transform", folded && "-rotate-90")} />
                                 {groupBy === "category" && t.groupKey && <span aria-hidden className="h-2 w-2 flex-none rounded-full" style={{ background: lookups.getCategory(Number(t.groupKey))?.color ?? "var(--color-ink-faint)" }} />}
-                                <span className="text-[13px] font-semibold">{groupTitle(t.groupKey ?? "", g?.label ?? "")}</span>
-                                {g && <span className="text-[12px] text-ink-faint">{g.count} transaction{g.count === 1 ? "" : "s"}</span>}
+                                <span className="text-callout font-semibold">{groupTitle(t.groupKey ?? "", g?.label ?? "")}</span>
+                                {g && <span className="text-caption text-ink-faint">{g.count} transaction{g.count === 1 ? "" : "s"}</span>}
                               </button>
                             </td>
                           </tr>
@@ -551,7 +551,7 @@ function TransactionTableInner({
                         {!folded && (
                           <tr onClick={() => setSelectedTxn(t)} className="cursor-pointer border-b border-line last:border-b-0 hover:bg-paper-sunken">
                             {visible.map((c) => (
-                              <td key={c.id} className={cn("px-4 py-3", c.align === "right" && "text-right", sized && "overflow-hidden", !sized && c.id === "description" && "max-w-80")}>
+                              <td key={c.id} className={cn("px-4 py-3 align-middle", c.align === "right" && "text-right", sized && "overflow-hidden", !sized && c.id === "description" && "max-w-80")}>
                                 {renderCell(c.id, t, { lookups, fixed: sized, showsNotes: visible.some((v) => v.id === "notes") })}
                               </td>
                             ))}
@@ -578,8 +578,8 @@ function TransactionTableInner({
                       <li className="-mx-4 border-y border-line bg-paper">
                         <button type="button" aria-expanded={!folded} onClick={() => toggleGroup(t.groupKey ?? "")} className="flex w-full items-center gap-2 px-4 py-2 text-left">
                           <ChevronDown size={14} aria-hidden className={cn("flex-none text-ink-faint transition-transform", folded && "-rotate-90")} />
-                          <span className="text-[13px] font-semibold">{groupTitle(t.groupKey ?? "", g?.label ?? "")}</span>
-                          {g && <span className="text-[12px] text-ink-faint">{g.count}</span>}
+                          <span className="text-callout font-semibold">{groupTitle(t.groupKey ?? "", g?.label ?? "")}</span>
+                          {g && <span className="text-caption text-ink-faint">{g.count}</span>}
                         </button>
                       </li>
                     )}
@@ -587,8 +587,8 @@ function TransactionTableInner({
                       <li className="border-b border-line last:border-b-0">
                         <button type="button" onClick={() => setSelectedTxn(t)} className="flex w-full items-start gap-3 py-3 text-left">
                           <div className="min-w-0 flex-1">
-                            <div className="truncate text-[14px] font-semibold">{t.description}</div>
-                            <div className="truncate text-[12px] text-ink-soft">
+                            <div className="truncate text-body font-semibold">{t.description}</div>
+                            <div className="truncate text-caption text-ink-soft">
                               {formatDate(t.date, "short")} · {rowSubtext(t)}
                             </div>
                           </div>
@@ -605,17 +605,17 @@ function TransactionTableInner({
             </ul>
             )}
             <div className="flex items-center justify-between border-t border-line px-4 py-3">
-              <span className="text-[12.5px] text-ink-soft">
+              <span className="text-caption text-ink-soft">
                 {total} transaction{total === 1 ? "" : "s"}
               </span>
               <div className="flex items-center gap-2">
-                <button disabled={currentPage <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold text-ink-soft hover:bg-paper-sunken disabled:opacity-40">
+                <button disabled={currentPage <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-control px-3 py-1.5 text-caption font-semibold text-ink-soft hover:bg-paper-sunken disabled:opacity-40">
                   Previous
                 </button>
-                <span className="text-[12.5px] text-ink-soft">
+                <span className="text-caption text-ink-soft">
                   Page {currentPage} of {totalPages}
                 </span>
-                <button disabled={currentPage >= totalPages} onClick={() => setPage((p) => p + 1)} className="rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold text-ink-soft hover:bg-paper-sunken disabled:opacity-40">
+                <button disabled={currentPage >= totalPages} onClick={() => setPage((p) => p + 1)} className="rounded-control px-3 py-1.5 text-caption font-semibold text-ink-soft hover:bg-paper-sunken disabled:opacity-40">
                   Next
                 </button>
               </div>
@@ -630,7 +630,7 @@ function TransactionTableInner({
   );
 }
 
-const headCell = "relative h-[42px] whitespace-nowrap px-4 py-0 text-[12px] font-semibold";
+const headCell = "relative h-[42px] whitespace-nowrap px-4 py-0 text-caption font-semibold";
 
 /** Keeps a dragged header level with the row: it only moves sideways. */
 const keepLevel = ({ transform }: { transform: { x: number; y: number; scaleX: number; scaleY: number } }) => ({ ...transform, y: 0 });
@@ -661,7 +661,7 @@ function DragTh({ id, label, minWidth, align, thRef, resizer, sort, className, c
       role="columnheader"
       tabIndex={-1}
       aria-roledescription="draggable column header"
-      className={cn(headCell, className, align === "right" ? "text-right" : "text-left", isDragging && "z-20 cursor-grabbing bg-paper-raised shadow-md")}
+      className={cn(headCell, className, align === "right" ? "text-right" : "text-left", isDragging && "z-20 cursor-grabbing bg-paper-raised shadow-lift")}
     >
       {children}
       {resizer}
@@ -689,7 +689,7 @@ function SortTh({ label, active, dir, onClick, align, ...rest }: HeadProps & { a
 function Th({ label, ...rest }: HeadProps) {
   return (
     <DragTh {...rest} label={label} className="text-ink-soft">
-      <span className="block truncate">{label}</span>
+      <span className="flex h-[42px] items-center"><span className="truncate">{label}</span></span>
     </DragTh>
   );
 }

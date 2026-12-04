@@ -141,8 +141,36 @@
 
   --color-focus-ring: var(--focus-ring);
 
-  --radius-lg: 1rem;
-  --radius-xl: 1.25rem;
+  /* Corner radii: five steps, each used for one kind of thing. Nested shapes step down one level so the
+     curves stay concentric (a control inside a card is control, the card is card). With
+     `corner-shape: squircle` (see base) they become Apple-style continuous corners. */
+  --radius-chip: 6px; /* checkboxes, swatches, small tags */
+  --radius-control: 10px; /* buttons, inputs, menu rows, icon buttons */
+  --radius-panel: 14px; /* tiles and blocks inside a card, popovers */
+  --radius-card: 18px; /* cards, tables, tiles */
+  --radius-sheet: 24px; /* dialogs, drawers, the command palette */
+
+  /* Type scale: eight sizes. Weights carry the rest of the hierarchy. */
+  --text-micro: 11.5px; /* eyebrows, badges, axis labels */
+  --text-caption: 12.5px; /* hints, secondary lines, table headers */
+  --text-callout: 13.5px; /* controls, dense rows */
+  --text-body: 14.5px; /* running text */
+  --text-subhead: 15.5px; /* card titles */
+  --text-title: 17px; /* dialog and drawer titles */
+  --text-heading: 20px; /* auth and section headings */
+  --text-display: 26px; /* page titles, big figures */
+
+  /* Elevation: a hairline plus soft layered shadows, so surfaces also read in dark mode. */
+  --shadow-lift: 0 1px 2px rgb(16 20 28 / 0.06), 0 2px 8px rgb(16 20 28 / 0.06);
+  --shadow-pop: 0 0 0 1px var(--line), 0 8px 24px -4px rgb(16 20 28 / 0.18), 0 2px 6px rgb(16 20 28 / 0.08);
+  --shadow-sheet: 0 0 0 1px var(--line), 0 24px 64px -12px rgb(16 20 28 / 0.35), 0 4px 12px rgb(16 20 28 / 0.1);
+
+  /* Motion: one easing and three durations for everything that moves. */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
 
   --sidebar-width: 15.25rem;
   --sidebar-width-collapsed: 4.75rem;
@@ -179,12 +207,55 @@
     /* `clip`, not `hidden`: html already scrolls the page, and `hidden` here would make the body a second
        scroller as tall as the window, so a long page scrolled twice and ended in blank space. */
     overflow-x: clip;
-    /* The body is what scrolls. Keep its width the same whether or not a page is long enough to scroll,
-       so the layout never jumps sideways when you move between a short and a long page. */
-    scrollbar-gutter: stable;
   }
   button {
     cursor: pointer;
+  }
+  /* Continuous ("squircle") corners, the curve Apple uses, wherever the browser supports `corner-shape`
+     (Chrome and Edge 139+); everywhere else the corners are ordinary circular arcs. Circles and pills stay round. */
+  @supports (corner-shape: squircle) {
+    /* Every rounded box uses the same continuous curve. Mixing it with plain circular arcs (as on boxes that clip
+       their contents) made neighbouring cards look as if they had different radii. */
+    [class*="rounded-"]:not(.rounded-full) {
+      corner-shape: var(--corner-shape, squircle);
+    }
+  }
+  /* Corner style (Settings > Appearance): the user picks one of a few schemes; each changes the five radius
+     steps and whether the curve is round or squircle, so every control follows from one setting. The default
+     (no attribute) is "squircle". Keep the ids in sync with lib/preferences/corners.ts. */
+  :root[data-corners="round"] { --corner-shape: round; }
+  :root[data-corners="squircle-large"] {
+    --radius-chip: 8px; --radius-control: 12px; --radius-panel: 18px; --radius-card: 24px; --radius-sheet: 32px;
+  }
+  :root[data-corners="soft"] {
+    --corner-shape: round;
+    --radius-chip: 8px; --radius-control: 12px; --radius-panel: 18px; --radius-card: 24px; --radius-sheet: 32px;
+  }
+  :root[data-corners="crisp"] {
+    --corner-shape: round;
+    --radius-chip: 4px; --radius-control: 6px; --radius-panel: 8px; --radius-card: 10px; --radius-sheet: 14px;
+  }
+  :root[data-corners="pill"] {
+    --radius-chip: 6px; --radius-control: 20px; --radius-panel: 14px; --radius-card: 20px; --radius-sheet: 28px;
+  }
+  /* Anything you can point at eases between its states instead of snapping. */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"] {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out-soft);
+  }
+  button:not(:disabled):active,
+  [role="tab"]:active {
+    transform: scale(0.985);
   }
   .num,
   .ledger-figure {
@@ -203,6 +274,7 @@
     background: var(--accent-soft);
     color: var(--ink);
   }
+  /* Scrollbars inside the page (menus, tables, dialogs) are slim and quiet: a soft pill with no track. */
   ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -211,25 +283,33 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: var(--line-strong);
+    background: color-mix(in srgb, var(--ink) 22%, transparent);
+    background-clip: padding-box;
+    border: 3px solid transparent;
     border-radius: 999px;
-    border: 2px solid var(--paper);
   }
-  /* On a phone-width screen the bar is a slim 4px pill with no border, so it hardly takes any room. */
-  @media (max-width: 640px) {
-    ::-webkit-scrollbar {
-      width: 4px;
-      height: 4px;
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--ink) 38%, transparent);
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  /* The page's own scrollbar is replaced by <PageScrollbar> on mouse devices, so it takes no width and the layout
+     never shifts when a page starts or stops scrolling or a dialog locks it. Touch screens keep their native bars. */
+  @media (hover: hover) and (pointer: fine) {
+    html {
+      scrollbar-width: none;
     }
-    ::-webkit-scrollbar-thumb {
-      border: 0;
+    html::-webkit-scrollbar {
+      display: none;
     }
   }
   /* Firefox has no ::-webkit-scrollbar; in Chrome these properties would switch the custom bar off, hence @supports. */
   @supports not selector(::-webkit-scrollbar) {
     * {
       scrollbar-width: thin;
-      scrollbar-color: var(--line-strong) transparent;
+      scrollbar-color: color-mix(in srgb, var(--ink) 25%, transparent) transparent;
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -243,17 +323,31 @@
 }
 
 @layer utilities {
+  /* Placeholder blocks: a slow, soft sheen sweeping across, the same everywhere. */
   .skeleton {
-    background: linear-gradient(90deg, var(--paper-sunken) 25%, var(--line) 37%, var(--paper-sunken) 63%);
-    background-size: 400% 100%;
-    animation: skeleton-loading 1.4s ease infinite;
+    /* A tint of the text colour, so the block is a little darker than a light card and a little lighter than a dark one. */
+    background-color: color-mix(in srgb, var(--ink) 6.5%, transparent);
+    background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--ink) 7%, transparent) 50%, transparent 70%);
+    background-size: 250% 100%;
+    background-repeat: no-repeat;
+    animation: skeleton-loading 1.6s var(--ease-in-out-soft) infinite;
+  }
+  /* A page or panel arriving: a short rise and fade. */
+  .enter {
+    animation: enter var(--duration-slow) var(--ease-out-soft) backwards;
+  }
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
   }
   @keyframes skeleton-loading {
-    0% {
-      background-position: 100% 50%;
+    from {
+      background-position: 150% 0;
     }
-    100% {
-      background-position: 0 50%;
+    to {
+      background-position: -50% 0;
     }
   }
 }
@@ -263,7 +357,7 @@
 @keyframes panel-out-y { from { transform: none; } to { transform: translateY(100%); } }
 @keyframes panel-in-x { from { transform: translateX(100%); } to { transform: none; } }
 @keyframes panel-out-x { from { transform: none; } to { transform: translateX(100%); } }
-.drawer-panel[data-state="open"] { animation: panel-in-y 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+.drawer-panel[data-state="open"] { animation: panel-in-y 260ms var(--ease-out-soft); }
 .drawer-panel[data-state="closed"] { animation: panel-out-y 180ms ease-in forwards; }
 @media (min-width: 640px) {
   .drawer-panel[data-state="open"] { animation-name: panel-in-x; }

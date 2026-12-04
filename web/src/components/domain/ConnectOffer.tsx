@@ -54,13 +54,13 @@ export function ConnectOffer({ friend, wanted, billAmount, value, onChange }: {
   }
 
   return (
-    <div className="col-span-full overflow-hidden rounded-xl border border-line bg-paper-raised" data-testid="connect-offer">
+    <div className="col-span-full overflow-hidden rounded-panel border border-line bg-paper-raised" data-testid="connect-offer">
       <div className="flex flex-wrap items-center justify-between gap-3 bg-info-soft px-4 py-3">
         <div className="min-w-0 flex-1 basis-64">
-          <div className="text-[14px] font-semibold">
+          <div className="text-body font-semibold">
             Net this against something {friend.name} {wanted === "they_owe_you" ? "owes you" : "you owe"}?
           </div>
-          <p className="mt-0.5 text-[12.5px] text-ink-soft">
+          <p className="mt-0.5 text-caption text-ink-soft">
             Optional. No money moves; {wanted === "they_owe_you" ? `you just pay ${friend.name} less later` : `${friend.name} just pays you less later`}. {friend.name} {wanted === "they_owe_you" ? "owes you" : "is owed"} {money(owed)} across {offered.length} bill{offered.length === 1 ? "" : "s"}.
           </p>
         </div>
@@ -73,7 +73,7 @@ export function ConnectOffer({ friend, wanted, billAmount, value, onChange }: {
           <ul className="divide-y divide-line">
             {chosen.map((b) => (
               <li key={b.entryId} className="flex items-center gap-2 px-4 py-1">
-                <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{b.description}</span>
+                <span className="min-w-0 flex-1 truncate text-callout font-medium">{b.description}</span>
                 <span className="w-28 shrink-0">
                   <AmountInput
                     value={value[b.entryId]}
@@ -88,7 +88,7 @@ export function ConnectOffer({ friend, wanted, billAmount, value, onChange }: {
               </li>
             ))}
           </ul>
-          <p className={`border-t border-line bg-paper-sunken px-4 py-2 text-[12.5px] ${over ? "text-danger" : "text-ink-soft"}`} role={over ? "alert" : undefined}>
+          <p className={`border-t border-line bg-paper-sunken px-4 py-2 text-caption ${over ? "text-danger" : "text-ink-soft"}`} role={over ? "alert" : undefined}>
             {over
               ? `That is more than this bill (${money(billAmount)}).`
               : wanted === "they_owe_you"

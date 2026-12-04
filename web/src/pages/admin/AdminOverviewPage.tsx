@@ -5,7 +5,7 @@ import { useToast } from "@/components/ui/Toast";
 import { adminService } from "@/lib/api/services/adminService";
 import { selectIsSuperuser, useAuthStore } from "@/store/authStore";
 import { Inbox, Trash2 } from "lucide-react";
-import { Card, IconChip, ProgressBar, Skeleton } from "@/components/ui/primitives";
+import { Card, IconChip, InlineEmpty, ProgressBar, SkeletonChart } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
 import { useAdminMutation, useAdminStats, useAdminUsers, useAuditLog, useUserNames } from "@/hooks/admin";
 import { PageIntro, Person, ago, dayLabel, daysSince, formatWhen, statusLabel } from "@/components/admin/adminUi";
@@ -29,7 +29,7 @@ export function AdminOverviewPage() {
   const [confirmPurge, setConfirmPurge] = useState(false);
   const purge = useAdminMutation(() => adminService.purge());
 
-  if (stats.isLoading) return <Skeleton className="h-40 w-full" />;
+  if (stats.isLoading) return <SkeletonChart />;
   if (stats.isError || !stats.data) return <p role="alert" className="text-danger">Couldn&apos;t load the overview.</p>;
   const s = stats.data;
   const users = people.data?.items ?? [];
@@ -59,8 +59,8 @@ export function AdminOverviewPage() {
             <Card className="flex items-center gap-4 py-4">
               <IconChip icon={Inbox} color="var(--warn)" />
               <div className="min-w-0 flex-1">
-                <div className="text-[14.5px] font-semibold">{plural(s.pendingApproval, "sign-up request is", "sign-up requests are")} waiting</div>
-                <div className="text-[13px] text-ink-soft">
+                <div className="text-body font-semibold">{plural(s.pendingApproval, "sign-up request is", "sign-up requests are")} waiting</div>
+                <div className="text-callout text-ink-soft">
                   {oldestDays !== null && oldestDays > 0 ? `The oldest has waited ${dayLabel(oldestDays)}. ` : ""}They can&apos;t sign in until you decide.
                 </div>
               </div>
@@ -71,8 +71,8 @@ export function AdminOverviewPage() {
             <Card className="flex items-center gap-4 py-4">
               <IconChip icon={Trash2} color="var(--danger)" />
               <div className="min-w-0 flex-1">
-                <div className="text-[14.5px] font-semibold">{plural(s.overdueForPurge, "account is", "accounts are")} overdue for purge</div>
-                <div className="text-[13px] text-ink-soft">
+                <div className="text-body font-semibold">{plural(s.overdueForPurge, "account is", "accounts are")} overdue for purge</div>
+                <div className="text-callout text-ink-soft">
                   Their 30-day period has ended. {isSuperuser ? "Purging removes them and their ledgers for good." : "Only the superuser can purge them."}
                 </div>
               </div>
@@ -95,9 +95,9 @@ export function AdminOverviewPage() {
       <section aria-label="Totals" className="grid grid-cols-6 gap-4 max-[1180px]:grid-cols-3 max-[640px]:grid-cols-2">
         {tiles.map(([label, value, note]) => (
           <Card key={label} className="px-5 py-4">
-            <div className="text-[13px] text-ink-soft">{label}</div>
-            <div className="mt-1.5 text-[26px] font-semibold leading-tight tracking-tight">{value}</div>
-            <div className="mt-1 text-[12.5px] text-ink-faint">{note}</div>
+            <div className="text-callout text-ink-soft">{label}</div>
+            <div className="mt-1.5 text-display font-semibold leading-tight tracking-tight">{value}</div>
+            <div className="mt-1 text-caption text-ink-faint">{note}</div>
           </Card>
         ))}
       </section>
@@ -105,8 +105,8 @@ export function AdminOverviewPage() {
       <div className="grid grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)] items-start gap-5 max-[980px]:grid-cols-1">
         <Card className="overflow-hidden p-0">
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
-            <h2 className="text-[15px] font-semibold">Recent activity</h2>
-            <Link to="/admin/audit" className="text-[13px] font-medium text-accent hover:underline">Full audit log →</Link>
+            <h2 className="text-subhead font-semibold">Recent activity</h2>
+            <Link to="/admin/audit" className="text-callout font-medium text-accent hover:underline">Full audit log →</Link>
           </div>
           {recent.data?.items.length ? (
             <ul>
@@ -115,29 +115,29 @@ export function AdminOverviewPage() {
                 return (
                   <li key={e.id} className="flex items-center gap-3 border-b border-line px-5 py-3 last:border-b-0">
                     <Person name={p.actor} size={30} />
-                    <div className="min-w-0 flex-1 text-[13.5px] leading-snug">
+                    <div className="min-w-0 flex-1 text-callout leading-snug">
                       <div><b className="font-semibold">{p.actor}</b> {p.verb}{p.target && <>: <b className="font-semibold">{p.target}</b></>}</div>
-                      {p.extra && <div className="truncate text-[12.5px] text-ink-soft">{p.extra}</div>}
+                      {p.extra && <div className="truncate text-caption text-ink-soft">{p.extra}</div>}
                     </div>
-                    <time className="flex-none text-[12.5px] text-ink-faint" title={formatWhen(e.at)}>{ago(e.at)}</time>
+                    <time className="flex-none text-caption text-ink-faint" title={formatWhen(e.at)}>{ago(e.at)}</time>
                   </li>
                 );
               })}
             </ul>
           ) : (
-            <p className="px-5 py-8 text-center text-[13px] text-ink-faint">Nothing has happened yet.</p>
+            <InlineEmpty className="m-4">Nothing has happened yet.</InlineEmpty>
           )}
         </Card>
 
         <div className="flex flex-col gap-5">
           <Card>
-            <h2 className="mb-4 text-[15px] font-semibold">Accounts by status</h2>
+            <h2 className="mb-4 text-subhead font-semibold">Accounts by status</h2>
             <div role="img" aria-label={statusRows.map((r) => `${r.count} ${r.label.toLowerCase()}`).join(", ")} className="flex h-2.5 overflow-hidden rounded-full bg-paper-sunken">
               {statusRows.map((r) => <div key={r.key} style={{ width: `${(r.count / s.totalUsers) * 100}%`, background: r.color }} />)}
             </div>
             <ul className="mt-4 flex flex-col gap-2.5">
               {statusRows.map((r) => (
-                <li key={r.key} className="flex items-center gap-2.5 text-[13.5px]">
+                <li key={r.key} className="flex items-center gap-2.5 text-callout">
                   <span aria-hidden className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: r.color }} />
                   <span className="flex-1">{r.label}</span>
                   <span className="font-semibold">{r.count}</span>
@@ -146,17 +146,17 @@ export function AdminOverviewPage() {
             </ul>
           </Card>
           <Card>
-            <h2 className="text-[15px] font-semibold">Largest ledgers</h2>
-            <p className="mb-4 text-[12.5px] text-ink-faint">Size only. Contents are never shown.</p>
+            <h2 className="text-subhead font-semibold">Largest ledgers</h2>
+            <p className="mb-4 text-caption text-ink-faint">Size only. Contents are never shown.</p>
             {largest.length === 0 ? (
-              <p className="text-[13px] text-ink-faint">No ledgers yet.</p>
+              <InlineEmpty>No ledgers yet.</InlineEmpty>
             ) : (
               <ul className="flex flex-col gap-3.5">
                 {largest.map((u) => (
                   <li key={u.id}>
-                    <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13.5px]">
+                    <div className="mb-1.5 flex items-baseline justify-between gap-3 text-callout">
                       <Link to={`/admin/users/${u.id}`} className="truncate hover:underline">{u.name}</Link>
-                      <span className="ledger-figure flex-none text-[12.5px] text-ink-soft">{formatBytes(u.storageBytes ?? 0)}</span>
+                      <span className="ledger-figure flex-none text-caption text-ink-soft">{formatBytes(u.storageBytes ?? 0)}</span>
                     </div>
                     <ProgressBar pct={biggest ? ((u.storageBytes ?? 0) / biggest) * 100 : 0} />
                   </li>

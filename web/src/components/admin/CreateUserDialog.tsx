@@ -57,7 +57,7 @@ export function CreateUserDialog({ open, onOpenChange, onCreated }: {
       }
     >
       {error && (
-        <div role="alert" className="mb-4 flex items-center gap-2 rounded-[10px] bg-danger-soft px-3 py-3 text-[12.8px] text-danger">
+        <div role="alert" className="mb-4 flex items-center gap-2 rounded-control bg-danger-soft px-3 py-3 text-caption text-danger">
           <TriangleAlert size={15} className="flex-none" /> {error}
         </div>
       )}

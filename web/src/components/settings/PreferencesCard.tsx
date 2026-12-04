@@ -53,12 +53,12 @@ export function PreferencesCard() {
   return (
     <Card className="p-0">
       <div className="flex items-start gap-3 border-b border-line p-5">
-        <span aria-hidden className="mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-[10px] bg-paper-sunken text-ink-soft">
+        <span aria-hidden className="mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-control bg-paper-sunken text-ink-soft">
           <SlidersHorizontal size={17} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-[14.5px] font-semibold">Preferences</div>
-          <p className="mt-0.5 text-[12.8px] text-ink-faint">What the app remembers for you. Search text, forms and passwords are never saved.</p>
+          <div className="text-body font-semibold">Preferences</div>
+          <p className="mt-0.5 text-caption text-ink-faint">What the app remembers for you. Search text, forms and passwords are never saved.</p>
         </div>
         <Button variant="secondary" size="sm" disabled={!hasAnything} onClick={() => setConfirmAll(true)} aria-label="Reset all preferences">
           <RotateCcw size={13} /> Reset all
@@ -89,12 +89,12 @@ export function PreferencesCard() {
 
       <div className="border-t border-line p-5">
         <div className="flex items-baseline justify-between gap-3">
-          <div className="text-[13px] font-semibold">Saved per screen</div>
-          <div className="text-[12px] text-ink-faint">{savedCount === 0 ? "Nothing saved yet" : `${savedCount} saved`}</div>
+          <div className="text-callout font-semibold">Saved per screen</div>
+          <div className="text-caption text-ink-faint">{savedCount === 0 ? "Nothing saved yet" : `${savedCount} saved`}</div>
         </div>
-        <p className="mt-0.5 text-[12px] text-ink-faint">A view is a list&apos;s filters, sorting and grouping. A layout is its columns, order and widths.</p>
-        <div className="mt-3 overflow-hidden rounded-[12px] border border-line">
-          <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-2 bg-paper-sunken px-3 py-2 text-[11.5px] font-semibold uppercase tracking-wide text-ink-faint sm:grid-cols-[1fr_8.5rem_8.5rem]">
+        <p className="mt-0.5 text-caption text-ink-faint">A view is a list&apos;s filters, sorting and grouping. A layout is its columns, order and widths.</p>
+        <div className="mt-3 overflow-hidden rounded-panel border border-line">
+          <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-2 bg-paper-sunken px-3 py-2 text-micro font-semibold uppercase tracking-wide text-ink-faint sm:grid-cols-[1fr_8.5rem_8.5rem]">
             <span>Screen</span>
             <span>View</span>
             <span>Layout</span>
@@ -102,12 +102,12 @@ export function PreferencesCard() {
           <ul className="divide-y divide-line">
             {SCREENS.map((r) => (
               <li key={r.label} className="grid grid-cols-[1fr_auto_auto] items-center gap-x-2 px-3 py-1.5 sm:grid-cols-[1fr_8.5rem_8.5rem]">
-                <span className="min-w-0 truncate text-[13.3px]">{r.label}</span>
+                <span className="min-w-0 truncate text-callout">{r.label}</span>
                 <SavedChip label={`Reset ${r.label} view`} saved={r.view.some((k) => entries[k])} onReset={() => reset(r.label, r.view, "view")} />
                 {r.layout ? (
                   <SavedChip label={`Reset ${r.label} layout`} saved={r.layout.some((k) => entries[k])} onReset={() => reset(r.label, r.layout!, "layout")} />
                 ) : (
-                  <span aria-hidden className="px-2 text-[12px] text-ink-faint">—</span>
+                  <span aria-hidden className="px-2 text-caption text-ink-faint">—</span>
                 )}
               </li>
             ))}
@@ -132,8 +132,8 @@ function SettingRow({ label, hint, children }: { label: string; hint: string; ch
   return (
     <div className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       <div className="min-w-0">
-        <div className="text-[13.3px] font-medium">{label}</div>
-        <div className="text-[12px] text-ink-faint">{hint}</div>
+        <div className="text-callout font-medium">{label}</div>
+        <div className="text-caption text-ink-faint">{hint}</div>
       </div>
       <div className="sm:w-52 sm:flex-none">{children}</div>
     </div>
@@ -144,14 +144,14 @@ function SettingRow({ label, hint, children }: { label: string; hint: string; ch
 function SavedChip({ label, saved, onReset }: { label: string; saved: boolean; onReset: () => void }) {
   if (!saved) {
     return (
-      <span className="inline-flex h-7 items-center gap-1.5 px-2 text-[12px] text-ink-faint">
+      <span className="inline-flex h-7 items-center gap-1.5 px-2 text-caption text-ink-faint">
         <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-line-strong" /> Default
         <button type="button" aria-label={label} disabled className="sr-only" />
       </span>
     );
   }
   return (
-    <span className="inline-flex h-7 items-center gap-1 justify-self-start rounded-full bg-accent-soft pl-2.5 pr-1 text-[12px] font-medium text-accent">
+    <span className="inline-flex h-7 items-center gap-1 justify-self-start rounded-full bg-accent-soft pl-2.5 pr-1 text-caption font-medium text-accent">
       <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" /> Saved
       <button type="button" aria-label={label} title="Reset" onClick={onReset} className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-accent/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
         <RotateCcw size={11} aria-hidden />

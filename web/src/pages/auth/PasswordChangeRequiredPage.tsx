@@ -48,13 +48,13 @@ export function PasswordChangeRequiredPage() {
 
   return (
     <AuthShell>
-      <h1 className="mb-1 text-[19px] font-semibold">Choose a new password</h1>
-      <p className="mb-6 text-[12.8px] text-ink-faint">
+      <h1 className="mb-1 text-heading font-semibold">Choose a new password</h1>
+      <p className="mb-6 text-caption text-ink-faint">
         {account ? `${account.email} is using a temporary password.` : "This account is using a temporary password."} Set your own to
         continue.
       </p>
       {error && (
-        <div className="mb-4 flex items-center gap-2 rounded-[10px] bg-danger-soft px-3 py-3 text-[12.8px] text-danger">
+        <div className="mb-4 flex items-center gap-2 rounded-control bg-danger-soft px-3 py-3 text-caption text-danger">
           <TriangleAlert size={15} className="flex-none" />
           {error}
         </div>

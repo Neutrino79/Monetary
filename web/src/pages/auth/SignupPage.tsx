@@ -78,8 +78,8 @@ export function SignupPage() {
   if (requested) {
     return (
       <AuthShell>
-        <h1 className="mb-1 text-[19px] font-semibold">Request received</h1>
-        <p className="mb-6 text-[12.8px] text-ink-faint">
+        <h1 className="mb-1 text-heading font-semibold">Request received</h1>
+        <p className="mb-6 text-caption text-ink-faint">
           Thanks! An administrator will review your request. Once it is approved, sign in with the email and password you just chose. If you
           already have an account, nothing changes: sign in as usual.
         </p>
@@ -101,8 +101,8 @@ export function SignupPage() {
   if (status.isError) {
     return (
       <AuthShell>
-        <h1 className="mb-1 text-[19px] font-semibold">Can't reach {appName}</h1>
-        <p className="mb-6 text-[12.8px] text-ink-faint">{status.error instanceof Error ? status.error.message : "Please try again."}</p>
+        <h1 className="mb-1 text-heading font-semibold">Can't reach {appName}</h1>
+        <p className="mb-6 text-caption text-ink-faint">{status.error instanceof Error ? status.error.message : "Please try again."}</p>
         <Button block onClick={() => status.refetch()}>Try again</Button>
       </AuthShell>
     );
@@ -110,14 +110,14 @@ export function SignupPage() {
 
   return (
     <AuthShell wide>
-      <h1 className="mb-1 text-[19px] font-semibold">{requesting ? "Request an account" : "Set up your ledger"}</h1>
-      <p className="mb-6 text-[12.8px] text-ink-faint">
+      <h1 className="mb-1 text-heading font-semibold">{requesting ? "Request an account" : "Set up your ledger"}</h1>
+      <p className="mb-6 text-caption text-ink-faint">
         {requesting
           ? `Ask for your own private ledger on ${appName}. An administrator approves new accounts before they can sign in.`
           : "Create the first account for this instance. It becomes the administrator. This can only be done once."}
       </p>
       {error && (
-        <div className="mb-4 flex items-center gap-2 rounded-[10px] bg-danger-soft px-3 py-3 text-[12.8px] text-danger">
+        <div className="mb-4 flex items-center gap-2 rounded-control bg-danger-soft px-3 py-3 text-caption text-danger">
           <TriangleAlert size={15} className="flex-none" />
           {error}
         </div>
@@ -178,7 +178,7 @@ export function SignupPage() {
         {loading ? (requesting ? "Sending…" : "Setting up…") : requesting ? "Request account" : "Create administrator account"}
       </Button>
       {requesting && (
-        <p className="mt-5 text-center text-[12.8px] text-ink-faint">
+        <p className="mt-5 text-center text-caption text-ink-faint">
           Already have an account?{" "}
           <button type="button" className="font-medium text-ink hover:underline" onClick={() => navigate("/login")}>
             Sign in

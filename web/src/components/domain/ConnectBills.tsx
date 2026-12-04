@@ -107,7 +107,7 @@ export function ConnectBills({ friend, open, onOpenChange }: { friend: Friend | 
       >
         <div className="flex flex-col gap-4">
           {board.hidden > 0 || showAll ? (
-            <label className="flex min-h-11 items-center gap-2 text-[13px]">
+            <label className="flex min-h-11 items-center gap-2 text-callout">
               <Checkbox checked={!showAll} onChange={(e) => setShowAll(!e.target.checked)} />
               Hide fully connected bills{board.hidden > 0 ? ` (${board.hidden})` : ""}
             </label>
