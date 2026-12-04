@@ -1,3 +1,4 @@
+import { CornerStylePicker } from "@/components/settings/CornerStylePicker";
 import { useEffect, useState } from "react";
 import { Moon, Server, Sun } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
@@ -128,6 +129,9 @@ export function SettingsPage() {
                 <Button variant="secondary" size="sm" onClick={toggleTheme}>
                   Switch to {theme === "dark" ? "light" : "dark"}
                 </Button>
+              </div>
+              <div className="mt-5 border-t border-line pt-4">
+                <CornerStylePicker />
               </div>
             </Card>
             </Stack>

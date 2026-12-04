@@ -217,8 +217,26 @@
     /* Every rounded box uses the same continuous curve. Mixing it with plain circular arcs (as on boxes that clip
        their contents) made neighbouring cards look as if they had different radii. */
     [class*="rounded-"]:not(.rounded-full) {
-      corner-shape: squircle;
+      corner-shape: var(--corner-shape, squircle);
     }
+  }
+  /* Corner style (Settings > Appearance): the user picks one of a few schemes; each changes the five radius
+     steps and whether the curve is round or squircle, so every control follows from one setting. The default
+     (no attribute) is "squircle". Keep the ids in sync with lib/preferences/corners.ts. */
+  :root[data-corners="round"] { --corner-shape: round; }
+  :root[data-corners="squircle-large"] {
+    --radius-chip: 8px; --radius-control: 12px; --radius-panel: 18px; --radius-card: 24px; --radius-sheet: 32px;
+  }
+  :root[data-corners="soft"] {
+    --corner-shape: round;
+    --radius-chip: 8px; --radius-control: 12px; --radius-panel: 18px; --radius-card: 24px; --radius-sheet: 32px;
+  }
+  :root[data-corners="crisp"] {
+    --corner-shape: round;
+    --radius-chip: 4px; --radius-control: 6px; --radius-panel: 8px; --radius-card: 10px; --radius-sheet: 14px;
+  }
+  :root[data-corners="pill"] {
+    --radius-chip: 6px; --radius-control: 20px; --radius-panel: 14px; --radius-card: 20px; --radius-sheet: 28px;
   }
   /* Anything you can point at eases between its states instead of snapping. */
   a,

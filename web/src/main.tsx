@@ -8,11 +8,13 @@ import { ToastProvider } from '@/components/ui/Toast'
 import { useAuthStore } from '@/store/authStore'
 import { useUiStore } from '@/store/uiStore'
 import { queryClient } from '@/lib/queryClient'
+import { applyCornerStyle, useCornerStyle } from '@/lib/preferences/corners'
 import { applyTheme } from '@/lib/utils/themeTransition'
 
 function Root() {
   const hydrate = useAuthStore((s) => s.hydrate)
   const theme = useUiStore((s) => s.theme)
+  const corners = useCornerStyle().value
 
   useEffect(() => {
     hydrate()
@@ -24,6 +26,8 @@ function Root() {
     applyTheme(theme, !firstTheme.current)
     firstTheme.current = false
   }, [theme])
+
+  useEffect(() => applyCornerStyle(corners), [corners])
 
   return (
     <>

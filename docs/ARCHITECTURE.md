@@ -524,6 +524,10 @@ The look is defined once, in `web/src/styles/index.css`, and used through names 
   and `rounded-sheet` (24px, dialogs and drawers). A shape inside another steps down one level. Where the browser
   supports `corner-shape` (Chrome and Edge 139+) every rounded corner is drawn as a continuous "squircle"; elsewhere
   they are ordinary arcs. `rounded-full` stays a true circle or pill.
+  The five steps and the curve are one user setting (Settings > Appearance > Corners, preference key `ui.corners`):
+  six styles (smooth, smooth larger, pill controls, classic round, soft round, crisp) set `data-corners` on `<html>`,
+  and the matching block in `index.css` redefines the `--radius-*` tokens and `--corner-shape`, so every control
+  follows. The ids live in `web/src/lib/preferences/corners.ts` and must match the CSS.
 - **Type** is eight sizes: `text-micro`, `caption`, `callout`, `body`, `subhead`, `title`, `heading`, `display`.
   Weight, not extra sizes, carries the rest of the hierarchy.
 - **Elevation** is `shadow-lift`, `shadow-pop` and `shadow-sheet`; the popover and sheet shadows include a hairline
