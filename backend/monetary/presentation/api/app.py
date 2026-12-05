@@ -28,6 +28,7 @@ from monetary.presentation.api.routers import (
     admin,
     auth,
     friends,
+    investments,
     meta,
     owner,
     preferences,
@@ -147,6 +148,7 @@ app.include_router(transfers.router)
 app.include_router(settlements.router)
 app.include_router(tags.router)
 app.include_router(preferences.router)
+app.include_router(investments.router)
 app.include_router(reports.router)
 
 

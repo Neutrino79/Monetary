@@ -229,6 +229,77 @@ CREATE TABLE ui_preference (
 );
 """
 
+INVESTMENTS_SQL = """
+-- A platform (Zerodha, a gold app, the bank holding an FD): `account_id` is its cash account, and
+-- `holdings_account_id` a hidden ASSET account that carries the cost of what is held.
+CREATE TABLE investment_platform (
+    account_id           INTEGER PRIMARY KEY REFERENCES account(id),
+    holdings_account_id  INTEGER NOT NULL UNIQUE REFERENCES account(id),
+    created_at           TEXT NOT NULL
+);
+
+CREATE TABLE holding (
+    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    platform_account_id  INTEGER NOT NULL REFERENCES investment_platform(account_id),
+    name                 TEXT NOT NULL,
+    asset_type           TEXT NOT NULL CHECK(asset_type IN ('stock','mutual_fund','gold','fd')),
+    symbol               TEXT,
+    is_active            INTEGER NOT NULL DEFAULT 1,
+    created_at           TEXT NOT NULL,
+    updated_at           TEXT NOT NULL
+);
+
+-- One buy. Units are millionths, money is points; `remaining_*` shrink as sales use the lot (FIFO).
+CREATE TABLE lot (
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    holding_id              INTEGER NOT NULL REFERENCES holding(id),
+    buy_entry_id            INTEGER NOT NULL UNIQUE REFERENCES journal_entry(id),
+    acquired_on             TEXT NOT NULL,            -- 'YYYY-MM-DD', the owner's local date
+    units_micro             INTEGER NOT NULL CHECK(units_micro > 0),
+    cost_points             INTEGER NOT NULL CHECK(cost_points > 0),
+    remaining_units_micro   INTEGER NOT NULL CHECK(remaining_units_micro >= 0),
+    remaining_cost_points   INTEGER NOT NULL CHECK(remaining_cost_points >= 0),
+    created_at              TEXT NOT NULL
+);
+
+-- One sell: `transfer_entry_id` moves the cost back to cash, `gain_entry_id` (optional) books the gain or loss.
+CREATE TABLE sale (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    holding_id          INTEGER NOT NULL REFERENCES holding(id),
+    transfer_entry_id   INTEGER NOT NULL UNIQUE REFERENCES journal_entry(id),
+    gain_entry_id       INTEGER UNIQUE REFERENCES journal_entry(id),
+    sold_on             TEXT NOT NULL,
+    units_micro         INTEGER NOT NULL CHECK(units_micro > 0),
+    proceeds_points     INTEGER NOT NULL CHECK(proceeds_points >= 0),
+    cost_points         INTEGER NOT NULL CHECK(cost_points >= 0),
+    created_at          TEXT NOT NULL
+);
+
+-- Which lots a sale used, and how much of each (keeps the buy date for holding-period questions).
+CREATE TABLE sale_lot (
+    sale_id       INTEGER NOT NULL REFERENCES sale(id) ON DELETE CASCADE,
+    lot_id        INTEGER NOT NULL REFERENCES lot(id),
+    units_micro   INTEGER NOT NULL CHECK(units_micro > 0),
+    cost_points   INTEGER NOT NULL CHECK(cost_points >= 0),
+    PRIMARY KEY (sale_id, lot_id)
+);
+
+-- A unit price on a date; history is kept. `price_micro` is millionths of a major unit.
+CREATE TABLE holding_price (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    holding_id   INTEGER NOT NULL REFERENCES holding(id),
+    price_date   TEXT NOT NULL,
+    price_micro  INTEGER NOT NULL CHECK(price_micro > 0),
+    created_at   TEXT NOT NULL,
+    UNIQUE (holding_id, price_date)
+);
+
+CREATE INDEX idx_holding_platform ON holding(platform_account_id);
+CREATE INDEX idx_lot_holding      ON lot(holding_id);
+CREATE INDEX idx_sale_holding     ON sale(holding_id);
+CREATE INDEX idx_price_holding    ON holding_price(holding_id, price_date);
+"""
+
 TENANT_MIGRATIONS: list[migrations.Migration] = [
     migrations.Migration(1, "baseline ledger schema", sql=SCHEMA),
     migrations.Migration(2, "ledger settings and contacts replace the owner row", fn=_settings_and_contacts,
@@ -240,6 +311,8 @@ TENANT_MIGRATIONS: list[migrations.Migration] = [
     # Per-ledger UI preferences (theme, landing page, saved filters and sorting). A ledger belongs to one
     # account, so the table needs no user column; the server stores opaque JSON and never reads inside it.
     migrations.Migration(4, "ui preferences", sql=UI_PREFERENCES_SQL),
+    # Investments (docs/INVESTMENTS.md): platforms, holdings, buy lots, sales and price history. New tables only.
+    migrations.Migration(5, "investments", sql=INVESTMENTS_SQL),
 ]
 
 

@@ -118,7 +118,24 @@ def test_ledger_migration_4_adds_ui_preferences_to_an_existing_ledger(tmp_path):
     conn.close()
 
     upgraded = db_module.connect(tmp_path / "old.db")
-    assert mig.current_version(upgraded) == 4
+    assert mig.current_version(upgraded) == mig.latest_version(db_module.TENANT_MIGRATIONS)
     assert upgraded.execute("SELECT name FROM tag").fetchone()["name"] == "keep me"
     assert upgraded.execute("SELECT COUNT(*) FROM ui_preference").fetchone()[0] == 0
+    upgraded.close()
+
+
+def test_ledger_migration_5_adds_investments_and_keeps_existing_data(tmp_path):
+    """A ledger at version 4 gains the investment tables; accounts and entries are untouched."""
+    conn = _raw(tmp_path / "v4.db")
+    mig.migrate(conn, db_module.TENANT_MIGRATIONS[:4])
+    conn.execute("INSERT INTO tag (name) VALUES ('keep me')")
+    conn.commit()
+    assert mig.current_version(conn) == 4
+    conn.close()
+
+    upgraded = db_module.connect(tmp_path / "v4.db")
+    assert mig.current_version(upgraded) == 5
+    assert upgraded.execute("SELECT name FROM tag").fetchone()["name"] == "keep me"
+    for table in ("investment_platform", "holding", "lot", "sale", "sale_lot", "holding_price"):
+        assert upgraded.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
     upgraded.close()

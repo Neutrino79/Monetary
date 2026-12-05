@@ -9,6 +9,7 @@ already posted against the same accounts (e.g. an independent settlement).
 from __future__ import annotations
 
 from monetary.application import ledger_service
+from monetary.application.edit_policies.base import assert_editable
 from monetary.domain.enums import Side
 from monetary.domain.ledger import LedgerIntent
 from monetary.domain.time_utils import utc_now_iso
@@ -17,6 +18,7 @@ from monetary.infrastructure import repositories as repo
 
 class DirectEditPolicy:
     def correct(self, conn, entry_id: int, new_intent: LedgerIntent) -> dict:
+        assert_editable(conn, entry_id)
         now = utc_now_iso()
         old_legs = ledger_service.legs_for_entry(conn, entry_id)
         _reconcile_postings(conn, entry_id, old_legs, new_intent.legs, now)
@@ -28,6 +30,7 @@ class DirectEditPolicy:
         )
 
     def delete(self, conn, entry_id: int) -> None:
+        assert_editable(conn, entry_id)
         repo.hard_delete_journal_entry(conn, entry_id)
 
 

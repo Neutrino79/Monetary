@@ -338,6 +338,30 @@ in the `ui_preference` table, so one user can never read another's. Every call n
   at most 64 keys; anything else is `422`.
 - Never stored here: passwords, tokens, search text, form drafts or modal state.
 
+### Investments
+
+Platforms (Zerodha, a gold app, the bank holding an FD), the holdings inside them, buys and sells with FIFO
+lots, and price history. The ledger carries investments at cost; value, gain and XIRR are computed on read.
+Full design: [`INVESTMENTS.md`](INVESTMENTS.md). Everything is in the ledger's home currency.
+
+- `GET /investments` -- the portfolio: `totals`, `cash`, and every platform with its holdings. Each holding,
+  platform and the totals carry `costHeld`, `value`, `invested`, `realised`, `unrealised` (signed money),
+  `priced` and `xirr` (a fraction such as `0.12`, or `null` when it cannot be worked out). A holding with no
+  price yet is valued at its cost and has `priced: false`.
+- `POST /investments/platforms` `{name}` creates the platform's cash account (fund it with a normal transfer)
+  and a hidden holdings account. `POST /investments/holdings` `{platformId, name, assetType, symbol?}` adds a
+  holding (`assetType`: `stock`, `mutual_fund`, `gold`, `fd`).
+- `GET /investments/holdings/{id}` returns the holding with its `lots`, `sales` (with the lots each used and
+  whether the units were held long enough to be long-term) and `prices`.
+- `POST /investments/holdings/{id}/buy` and `/sell` take `{units, amount, date?, note?}`: `units` up to 6
+  decimals, `amount` the total paid or received. A buy needs that much cash in the platform (else `422`);
+  a sell is FIFO and books the gain or loss as an "Investment gains" income or "Investment losses" expense.
+- `POST /investments/holdings/{id}/prices` `{price, date?}` records a unit price (a repeat for a day replaces it).
+- `DELETE /investments/lots/{id}` undoes a buy that has no sales; `DELETE /investments/sales/{id}` undoes a
+  sale. Both need DIRECT ledger mode (`409` otherwise).
+- Entries created by a buy or sale cannot be edited or deleted through `/transfers` or `/transactions`
+  (`409`); undo them here.
+
 ## Administration (admins and the superuser)
 
 Everything under `/api/v0.5/admin` requires an `admin` or `superuser` session. `delete`, `restore` and `PUT .../role` are superuser only. An actor can act only on a strictly lower role and never on their own account (`409`; revoking your own sessions is allowed). There is exactly one superuser. The role is read from the control

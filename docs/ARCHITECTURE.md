@@ -355,6 +355,15 @@ CHECK (
 )
 ```
 
+### 5.5a Investments
+
+Six tables added by migration 5 (`investment_platform`, `holding`, `lot`, `sale`, `sale_lot`,
+`holding_price`); see [`INVESTMENTS.md`](INVESTMENTS.md) for what each holds and why. They sit beside the
+ledger: a buy or sell is posted as ordinary entries (a transfer and, for a gain or loss, an income or
+expense entry), the tables only remember units, lots and prices. The code is
+`domain/investments.py` (arithmetic, FIFO, XIRR), `infrastructure/investment_repository.py` and
+`application/investment_service.py`.
+
 ### 5.6 Current indexes
 
 The current schema creates indexes for:

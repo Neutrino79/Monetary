@@ -9,7 +9,18 @@ from __future__ import annotations
 
 from typing import Protocol
 
+from monetary.domain.exceptions import ConflictError
 from monetary.domain.ledger import LedgerIntent
+from monetary.infrastructure import investment_repository as irepo
+
+INVESTMENT_LOCKED = ("This entry belongs to an investment. Change it from the Investments page "
+                     "(delete the buy or sale and enter it again).")
+
+
+def assert_editable(conn, entry_id: int) -> None:
+    """Buys and sells are changed from the Investments page, never as ordinary entries."""
+    if irepo.entry_belongs_to_investment(conn, entry_id):
+        raise ConflictError(INVESTMENT_LOCKED)
 
 
 class LedgerEditPolicy(Protocol):

@@ -144,7 +144,9 @@ def get_real_account_or_raise(conn, account_id) -> dict:
 
 
 def list_accounts(conn, include_inactive=False) -> list[dict]:
-    return repo.list_accounts(conn, account_types=_REAL_TYPES, include_inactive=include_inactive)
+    # the hidden "<platform> (holdings)" accounts are plumbing for investments, not accounts to pick or transfer to
+    return [a for a in repo.list_accounts(conn, account_types=_REAL_TYPES, include_inactive=include_inactive)
+            if not a["is_system"]]
 
 
 def deactivate_account(conn, account_id) -> dict:

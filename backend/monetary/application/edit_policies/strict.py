@@ -6,12 +6,14 @@ a reversal with no replacement.
 from __future__ import annotations
 
 from monetary.application import ledger_service
+from monetary.application.edit_policies.base import assert_editable
 from monetary.domain.ledger import LedgerIntent
 from monetary.infrastructure import repositories as repo
 
 
 class StrictEditPolicy:
     def correct(self, conn, entry_id: int, new_intent: LedgerIntent) -> dict:
+        assert_editable(conn, entry_id)
         ledger_service.reverse(
             conn, entry_id,
             description=f"Correction of #{entry_id} (reversed)",
@@ -21,4 +23,5 @@ class StrictEditPolicy:
         return repo.get_journal_entry(conn, replacement["id"])
 
     def delete(self, conn, entry_id: int) -> None:
+        assert_editable(conn, entry_id)
         ledger_service.reverse(conn, entry_id)
