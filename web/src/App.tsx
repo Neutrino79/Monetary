@@ -23,6 +23,7 @@ const ExpensesPage = lazy(() => import("@/pages/ExpensesPage").then((m) => ({ de
 const TransfersPage = lazy(() => import("@/pages/TransfersPage").then((m) => ({ default: m.TransfersPage })));
 const SharedPage = lazy(() => import("@/pages/SharedPage").then((m) => ({ default: m.SharedPage })));
 const FriendsPage = lazy(() => import("@/pages/FriendsPage").then((m) => ({ default: m.FriendsPage })));
+const InvestmentsPage = lazy(() => import("@/pages/InvestmentsPage").then((m) => ({ default: m.InvestmentsPage })));
 const AccountsPage = lazy(() => import("@/pages/AccountsPage").then((m) => ({ default: m.AccountsPage })));
 const CategoriesPage = lazy(() => import("@/pages/CategoriesPage").then((m) => ({ default: m.CategoriesPage })));
 const ReportsPage = lazy(() => import("@/pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
@@ -69,6 +70,7 @@ export default function App() {
               <Route path="/shared" element={<SharedPage />} />
               <Route path="/splits" element={<Navigate to="/shared" replace />} />
               <Route path="/friends" element={<FriendsPage />} />
+              <Route path="/investments" element={<InvestmentsPage />} />
               <Route path="/accounts" element={<AccountsPage />} />
               <Route path="/categories" element={<CategoriesPage />} />
               <Route path="/reports" element={<ReportsPage />} />

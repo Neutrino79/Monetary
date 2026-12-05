@@ -13,6 +13,7 @@ import { transactionsService } from "@/lib/api/services/transactionsService";
 import { reportsService } from "@/lib/api/services/reportsService";
 import { tagsService } from "@/lib/api/services/tagsService";
 import { authService } from "@/lib/api/services/authService";
+import { investmentsService } from "@/lib/api/services/investmentsService";
 
 /** Query keys. Everything that changes the ledger invalidates the "ledger" family together (see mutations.ts). */
 export const qk = {
@@ -20,6 +21,8 @@ export const qk = {
   setup: ["setup-status"] as const,
   securityQuestions: ["security-questions"] as const,
   accounts: ["accounts"] as const,
+  investments: ["investments"] as const,
+  holding: (id: Id) => ["investments", "holding", id] as const,
   categories: ["categories"] as const,
   incomeSources: ["income-sources"] as const,
   tags: ["tags"] as const,
@@ -77,6 +80,14 @@ export function useAccounts() {
 }
 
 /** Active expense categories (roots and children). */
+export function usePortfolio() {
+  return useQuery({ queryKey: qk.investments, queryFn: () => investmentsService.portfolio() });
+}
+
+export function useHolding(id: Id | undefined) {
+  return useQuery({ queryKey: qk.holding(id ?? 0), queryFn: () => investmentsService.holding(id!), enabled: id != null });
+}
+
 export function useCategories() {
   return useQuery({ queryKey: qk.categories, queryFn: () => categoriesService.list("EXPENSE") });
 }

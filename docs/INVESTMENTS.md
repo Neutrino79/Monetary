@@ -63,6 +63,14 @@ are undone from the Investments page (delete the buy or the sale), which is avai
 
 Schema change: migration 5 adds the tables above (no change to existing tables).
 
+## Web
+
+`/investments` (sidebar group "Wealth"): summary tiles for the whole portfolio, then one card per platform with its
+cash, returns and a table of holdings (buy, sell and price actions). Opening a holding shows its buys, its sales
+with short/long-term and the price history, and lets you delete a buy or a sale. Code: `pages/InvestmentsPage.tsx`,
+`components/investments/`, `lib/api/services/investmentsService.ts`. Every ledger mutation also refreshes the
+`investments` queries, so a transfer into a platform shows up in its cash straight away.
+
 ## Later steps on this branch
 
 1. **FDs**: create from a normal account with rate, start date, maturity date and payout type; accrued value; a

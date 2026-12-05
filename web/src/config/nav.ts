@@ -9,6 +9,7 @@ import {
   Users,
   User,
   Landmark,
+  PiggyBank,
   Tag,
   Settings,
   ShieldCheck,
@@ -50,6 +51,10 @@ export const NAV_SECTIONS: NavSection[] = [
       { path: "/expenses", label: "Expenses", icon: TrendingDown },
       { path: "/transfers", label: "Transfers", icon: Shuffle },
     ],
+  },
+  {
+    section: "Wealth",
+    items: [{ path: "/investments", label: "Investments", icon: PiggyBank }],
   },
   {
     section: "Shared",

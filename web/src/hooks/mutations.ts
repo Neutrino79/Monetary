@@ -4,6 +4,8 @@ import type {
   AccountPatch, CategoryPatch, FriendPatch, NewAccountInput, NewCategoryInput, NewFriendInput, NewTransactionInput,
   SettlementInput, TransactionPatch, TransactionWriteOptions,
 } from "@/types/api";
+import { investmentsService } from "@/lib/api/services/investmentsService";
+import type { AssetType, TradeInput } from "@/types/investments";
 import { accountsService } from "@/lib/api/services/accountsService";
 import { categoriesService } from "@/lib/api/services/categoriesService";
 import { friendsService } from "@/lib/api/services/friendsService";
@@ -22,6 +24,7 @@ export function invalidateLedger(qc: QueryClient) {
     qc.invalidateQueries({ queryKey: ["transactions"] }),
     qc.invalidateQueries({ queryKey: ["transaction"] }),
     qc.invalidateQueries({ queryKey: qk.accounts }),
+    qc.invalidateQueries({ queryKey: qk.investments }),
     qc.invalidateQueries({ queryKey: qk.friends }),
     qc.invalidateQueries({ queryKey: qk.tags }),
     qc.invalidateQueries({ queryKey: ["reports"] }),
@@ -82,3 +85,14 @@ export const useArchiveCategory = () => useLedgerMutation((id: Id) => categories
 export const useCreateFriend = () => useLedgerMutation((p: NewFriendInput) => friendsService.create(p));
 export const useUpdateFriend = () => useLedgerMutation(({ id, patch }: { id: Id; patch: FriendPatch }) => friendsService.update(id, patch));
 export const useDeleteFriend = () => useLedgerMutation((id: Id) => friendsService.remove(id));
+
+// -------------------------------------------------------------- investments
+export const useCreatePlatform = () => useLedgerMutation((name: string) => investmentsService.createPlatform(name));
+export const useCreateHolding = () =>
+  useLedgerMutation((p: { platformId: number; name: string; assetType: AssetType; symbol?: string }) => investmentsService.createHolding(p));
+export const useBuy = () => useLedgerMutation(({ id, trade }: { id: Id; trade: TradeInput }) => investmentsService.buy(id, trade));
+export const useSell = () => useLedgerMutation(({ id, trade }: { id: Id; trade: TradeInput }) => investmentsService.sell(id, trade));
+export const useSetPrice = () =>
+  useLedgerMutation(({ id, price, date }: { id: Id; price: string; date?: string }) => investmentsService.setPrice(id, price, date));
+export const useDeleteLot = () => useLedgerMutation((id: Id) => investmentsService.deleteLot(id));
+export const useDeleteSale = () => useLedgerMutation((id: Id) => investmentsService.deleteSale(id));
