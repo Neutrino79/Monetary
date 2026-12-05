@@ -32,7 +32,7 @@ export function LoginPage() {
     try {
       await login(email, password);
       toast.show("Welcome back!", { variant: "success" });
-      navigate("/dashboard");
+      navigate("/");
     } catch (e) {
       const state = accountStateCode(e);
       if (state) setAccountState(state);
@@ -47,7 +47,7 @@ export function LoginPage() {
     setLoading(true);
     try {
       await demoLogin();
-      navigate("/dashboard");
+      navigate("/");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't open the demo.");
     } finally {
@@ -59,17 +59,17 @@ export function LoginPage() {
   if (setup.data === false) return <Navigate to="/signup" replace />;
 
   // Demo mode: no sign-in form at all, just a welcome and one button.
-  if (demoLoading) return <AuthShell><div className="py-8 text-center text-[12.8px] text-ink-faint">Loading…</div></AuthShell>;
+  if (demoLoading) return <AuthShell><div className="py-8 text-center text-caption text-ink-faint">Loading…</div></AuthShell>;
   if (isDemo) {
     return (
       <AuthShell>
-        <h1 className="mb-1 text-[19px] font-semibold">Welcome to the demo</h1>
-        <p className="mb-5 text-[12.8px] text-ink-faint">
+        <h1 className="mb-1 text-heading font-semibold">Welcome to the demo</h1>
+        <p className="mb-5 text-caption text-ink-faint">
           Explore a year of sample accounts, transactions, splits and reports. There is nothing to set up and no
           account to create, and nothing you do here is real.
         </p>
         {error && (
-          <div className="mb-4 flex items-center gap-2 rounded-[10px] bg-danger-soft px-3 py-3 text-[12.8px] text-danger">
+          <div className="mb-4 flex items-center gap-2 rounded-control bg-danger-soft px-3 py-3 text-caption text-danger">
             <TriangleAlert size={15} className="flex-none" />
             {error}
           </div>
@@ -95,13 +95,13 @@ export function LoginPage() {
 
   return (
     <AuthShell>
-      <h1 className="mb-1 text-[19px] font-semibold">Welcome back</h1>
-      <p className="mb-6 text-[12.8px] text-ink-faint">Sign in to see your accounts, transactions and reports.</p>
+      <h1 className="mb-1 text-heading font-semibold">Welcome back</h1>
+      <p className="mb-6 text-caption text-ink-faint">Sign in to see your accounts, transactions and reports.</p>
       {sessionExpired && !error && (
-        <div className="mb-4 rounded-[10px] bg-info-soft px-3 py-3 text-[12.8px] text-info">Your session has expired. Please sign in again.</div>
+        <div className="mb-4 rounded-control bg-info-soft px-3 py-3 text-caption text-info">Your session has expired. Please sign in again.</div>
       )}
       {error && (
-        <div className="mb-4 flex items-center gap-2 rounded-[10px] bg-danger-soft px-3 py-3 text-[12.8px] text-danger">
+        <div className="mb-4 flex items-center gap-2 rounded-control bg-danger-soft px-3 py-3 text-caption text-danger">
           <TriangleAlert size={15} className="flex-none" />
           {error}
         </div>
@@ -117,14 +117,14 @@ export function LoginPage() {
         </FormField>
       </div>
       <div className="mb-5 text-right">
-        <Link to="/forgot-password" className="text-[12.8px] font-medium text-ink-faint hover:text-ink">
+        <Link to="/forgot-password" className="text-caption font-medium text-ink-faint hover:text-ink">
           Forgot password?
         </Link>
       </div>
       <Button block onClick={submit} disabled={loading}>
         {loading ? "Signing in…" : "Sign in"}
       </Button>
-      <p className="mt-5 text-center text-[12.8px] text-ink-faint">
+      <p className="mt-5 text-center text-caption text-ink-faint">
         New here?{" "}
         <Link to="/signup" className="font-medium text-ink hover:underline">
           Request an account

@@ -7,7 +7,9 @@ import { useFriendBalances } from "@/hooks/queries";
 import { useLookups } from "@/hooks/useLookups";
 import { formatCurrency } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
+import { usePersistedState, type PersistedSpec } from "@/lib/preferences/usePersistedState";
 import { TransactionTable } from "@/components/domain/TransactionTable";
+import { TRANSACTION_VIEW_KEYS } from "@/components/domain/transactionView";
 import { SettleForm } from "@/components/domain/SettleForm";
 import { FriendStatement } from "@/components/domain/FriendStatement";
 
@@ -18,11 +20,21 @@ const PAID_BY: { value: PaidBy; label: string; types: TransactionType[] }[] = [
   { value: "friend", label: "Friend paid", types: ["fronted"] },
 ];
 
+/** Which "Paid by" tab the page reopens on (`view.sharedPaidBy`); the list's own filters are saved by the table. */
+const PAID_BY_VIEW: PersistedSpec<{ paidBy: PaidBy }> = {
+  version: 1,
+  defaults: { paidBy: "all" },
+  parse: (d) => {
+    const paidBy = (d as { paidBy?: unknown } | null)?.paidBy;
+    return PAID_BY.some((p) => p.value === paidBy) ? { paidBy: paidBy as PaidBy } : null;
+  },
+};
+
 /** Everything shared with friends: bills you split, and expenses a friend paid for you. */
 export function SharedPage() {
   const { data: friendBalances = [] } = useFriendBalances();
   const lookups = useLookups();
-  const [paidBy, setPaidBy] = useState<PaidBy>("all");
+  const { value: { paidBy }, set: savePaidBy } = usePersistedState("view.sharedPaidBy", PAID_BY_VIEW);
   const [settling, setSettling] = useState<Friend | null>(null);
   const [statementOf, setStatementOf] = useState<Friend | null>(null);
   // Balances are computed by the backend (running per-friend statement); only non-zero ones are listed.
@@ -34,16 +46,16 @@ export function SharedPage() {
   return (
     <div>
       <Card className="mb-5">
-        <div className="mb-3 text-[14.5px] font-semibold">Who owes what</div>
+        <div className="mb-3 text-body font-semibold">Who owes what</div>
         {balances.length ? (
           <div className="flex flex-wrap gap-3">
             {balances.map(({ friend, name, bal, pending, id }) => (
-              <div key={id} className="flex min-w-60 flex-1 flex-col gap-2.5 rounded-[10px] border border-line p-3">
+              <div key={id} className="flex min-w-60 flex-1 flex-col gap-2.5 rounded-control border border-line p-3">
                 <div className="flex items-center gap-3">
                   <Avatar name={name} color={friend?.color ?? "#5A5A5A"} />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13.3px] font-semibold">{name}</div>
-                    <div className={`text-[12px] ${bal > 0 ? "text-accent" : "text-negative"}`}>{bal > 0 ? "owes you" : "you owe"} {formatCurrency(Math.abs(bal), true)}</div>
+                    <div className="truncate text-callout font-semibold">{name}</div>
+                    <div className={`text-caption ${bal > 0 ? "text-accent" : "text-negative"}`}>{bal > 0 ? "owes you" : "you owe"} {formatCurrency(Math.abs(bal), true)}</div>
                   </div>
                   {friend && (
                     <>
@@ -57,7 +69,7 @@ export function SharedPage() {
                   )}
                 </div>
                 {pending > 0 && (
-                  <div className="rounded-full bg-info-soft px-2.5 py-1 text-[11.5px] font-semibold text-info">
+                  <div className="rounded-full bg-info-soft px-2.5 py-1 text-micro font-semibold text-info">
                     Paid for you, not paid back: {formatCurrency(pending, true)}
                   </div>
                 )}
@@ -70,6 +82,7 @@ export function SharedPage() {
       </Card>
 
       <TransactionTable
+        viewKey={TRANSACTION_VIEW_KEYS.shared}
         allowedTypes={PAID_BY.find((p) => p.value === paidBy)!.types}
         title="Shared"
         description="Bills you split with friends, and expenses a friend paid for you."
@@ -80,16 +93,16 @@ export function SharedPage() {
         emptyDescription="Try widening your date range, or add a split bill or an expense a friend paid for."
         headerExtra={
           <div role="group" aria-label="Paid by" className="mb-4 inline-flex items-center gap-2">
-            <span className="text-[12.5px] font-semibold text-ink-soft">Paid by</span>
-            <span className="inline-flex overflow-hidden rounded-[10px] border border-line-strong">
+            <span className="text-caption font-semibold text-ink-soft">Paid by</span>
+            <span className="inline-flex overflow-hidden rounded-control border border-line-strong">
               {PAID_BY.map((p, i) => (
                 <button
                   key={p.value}
                   type="button"
                   aria-pressed={paidBy === p.value}
-                  onClick={() => setPaidBy(p.value)}
+                  onClick={() => savePaidBy({ paidBy: p.value })}
                   className={cn(
-                    "px-3.5 py-1.5 text-[13px] font-medium",
+                    "px-3.5 py-1.5 text-callout font-medium",
                     i > 0 && "border-l border-line-strong",
                     paidBy === p.value ? "bg-ink text-paper dark:bg-accent dark:text-accent-ink" : "bg-paper-raised text-ink hover:bg-paper-sunken",
                   )}

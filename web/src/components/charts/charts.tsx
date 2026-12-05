@@ -51,14 +51,14 @@ export function LineChart({
         return (
           <g key={f}>
             <line x1={PADDING.l} y1={y} x2={width - PADDING.r} y2={y} stroke="var(--line)" strokeWidth={1} />
-            <text x={PADDING.l - 8} y={y + 4} className="fill-ink-faint text-[10px]" textAnchor="end">
+            <text x={PADDING.l - 8} y={y + 4} className="fill-ink-faint text-micro" textAnchor="end">
               {yFormat ? yFormat(val) : Math.round(val)}
             </text>
           </g>
         );
       })}
       {series[0]?.points.map((p, i) => (
-        <text key={i} x={xAt(i)} y={height - 6} className="fill-ink-faint text-[10px]" textAnchor="middle">
+        <text key={i} x={xAt(i)} y={height - 6} className="fill-ink-faint text-micro" textAnchor="middle">
           {p.label ?? ""}
         </text>
       ))}
@@ -148,7 +148,7 @@ export function BarChart({
       });
     }
     bars.push(
-      <text key={`${cat}-label`} x={groupX + groupW / 2} y={height - 6} className="fill-ink-faint text-[10px]" textAnchor="middle">
+      <text key={`${cat}-label`} x={groupX + groupW / 2} y={height - 6} className="fill-ink-faint text-micro" textAnchor="middle">
         {cat}
       </text>,
     );
@@ -161,7 +161,7 @@ export function BarChart({
         return (
           <g key={f}>
             <line x1={PADDING.l} y1={y} x2={width - PADDING.r} y2={y} stroke="var(--line)" strokeWidth={1} />
-            <text x={PADDING.l - 8} y={y + 4} className="fill-ink-faint text-[10px]" textAnchor="end">
+            <text x={PADDING.l - 8} y={y + 4} className="fill-ink-faint text-micro" textAnchor="end">
               {yFormat ? yFormat(maxY * f) : Math.round(maxY * f)}
             </text>
           </g>

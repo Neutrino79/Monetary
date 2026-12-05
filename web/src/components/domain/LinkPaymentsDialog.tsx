@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { InlineEmpty } from "@/components/ui/primitives";
 import { Checkbox } from "@/components/ui/Checkbox";
 import type { Friend, Transaction } from "@/types";
 import { useFriendBills, useUnassignedPayments } from "@/hooks/queries";
@@ -70,7 +71,7 @@ export function LinkPaymentsDialog({ friend, open, onOpenChange }: { friend: Fri
       }
     >
       {!payment ? (
-        <p className="text-[13px] text-ink-faint">Nothing to link.</p>
+        <InlineEmpty>Nothing to link.</InlineEmpty>
       ) : (
         <div className="flex flex-col gap-3">
           {payments.length > 1 && (
@@ -82,13 +83,13 @@ export function LinkPaymentsDialog({ friend, open, onOpenChange }: { friend: Fri
               ))}
             </div>
           )}
-          <p className="text-[13px]">
+          <p className="text-callout">
             {payment.direction === "receive" ? `${friend.name} paid you` : `You paid ${friend.name}`} <b>{formatCurrency(payment.amount, true)}</b> on {formatDate(payment.date)}. Which bills was it for?
           </p>
           {bills.length === 0 ? (
-            <p className="text-[13px] text-ink-faint">There are no open bills it could pay.</p>
+            <p className="text-callout text-ink-faint">There are no open bills it could pay.</p>
           ) : (
-            <ul className="divide-y divide-dashed divide-line rounded-xl border border-line">
+            <ul className="divide-y divide-dashed divide-line rounded-panel border border-line">
               {bills.map((b) => {
                 const ticked = b.entryId in picked;
                 return (
@@ -106,8 +107,8 @@ export function LinkPaymentsDialog({ friend, open, onOpenChange }: { friend: Fri
                       }
                     />
                     <div className="min-w-0 flex-1 basis-40">
-                      <div className="truncate text-[13.3px] font-semibold">{b.description}</div>
-                      <div className="text-[12px] text-ink-faint">
+                      <div className="truncate text-callout font-semibold">{b.description}</div>
+                      <div className="text-caption text-ink-faint">
                         {formatDate(b.date)} · {formatCurrency(b.remaining, true)} left
                       </div>
                     </div>
@@ -124,7 +125,7 @@ export function LinkPaymentsDialog({ friend, open, onOpenChange }: { friend: Fri
           <div className="h-2 overflow-hidden rounded-full bg-line" aria-hidden="true">
             <i className="block h-full bg-accent" style={{ width: `${target > 0 ? Math.min(100, (total / target) * 100) : 0}%` }} />
           </div>
-          <p className={`text-[12.5px] ${total === target ? "text-accent" : "text-ink-faint"}`}>
+          <p className={`text-caption ${total === target ? "text-accent" : "text-ink-faint"}`}>
             Linked {formatCurrency(total / 100, true)} of {formatCurrency(payment.amount, true)}
           </p>
         </div>

@@ -106,3 +106,19 @@ def test_a_script_cannot_end_in_the_middle_of_a_statement(tmp_path):
         mig.migrate(conn, [Migration(1, "cut", sql="CREATE TABLE t (id INTEGER")])
     assert mig.current_version(conn) == 0
     conn.close()
+
+
+def test_ledger_migration_4_adds_ui_preferences_to_an_existing_ledger(tmp_path):
+    """A ledger already at version 3 (with data) is upgraded in place; nothing in it is recreated."""
+    conn = _raw(tmp_path / "old.db")
+    mig.migrate(conn, db_module.TENANT_MIGRATIONS[:3])
+    conn.execute("INSERT INTO tag (name) VALUES ('keep me')")
+    conn.commit()
+    assert mig.current_version(conn) == 3
+    conn.close()
+
+    upgraded = db_module.connect(tmp_path / "old.db")
+    assert mig.current_version(upgraded) == 4
+    assert upgraded.execute("SELECT name FROM tag").fetchone()["name"] == "keep me"
+    assert upgraded.execute("SELECT COUNT(*) FROM ui_preference").fetchone()[0] == 0
+    upgraded.close()

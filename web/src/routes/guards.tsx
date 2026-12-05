@@ -3,6 +3,7 @@ import { selectIsAdmin, selectIsSuperuser, useAuthStore } from "@/store/authStor
 import { useBranding, useDemoMode } from "@/hooks/queries";
 import { Button } from "@/components/ui/Button";
 import { PasswordChangeRequiredPage } from "@/pages/auth/PasswordChangeRequiredPage";
+import { PreferencesProvider } from "@/lib/preferences/PreferencesProvider";
 
 function HydratingScreen() {
   const { name } = useBranding();
@@ -10,7 +11,7 @@ function HydratingScreen() {
     <div className="flex min-h-screen items-center justify-center bg-paper">
       <div className="flex flex-col items-center gap-3">
         <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-line-strong border-t-ink" />
-        <span className="text-[12.5px] text-ink-faint">Loading {name}…</span>
+        <span className="text-caption text-ink-faint">Loading {name}…</span>
       </div>
     </div>
   );
@@ -21,8 +22,8 @@ function UnreachableScreen({ message, onRetry }: { message: string; onRetry: () 
   return (
     <div className="flex min-h-screen items-center justify-center bg-paper p-6">
       <div className="max-w-sm text-center">
-        <h1 className="mb-2 text-[17px] font-semibold">Can't reach {name}</h1>
-        <p className="mb-5 text-[13px] text-ink-faint">{message}</p>
+        <h1 className="mb-2 text-title font-semibold">Can't reach {name}</h1>
+        <p className="mb-5 text-callout text-ink-faint">{message}</p>
         <Button onClick={onRetry}>Try again</Button>
       </div>
     </div>
@@ -36,14 +37,18 @@ export function ProtectedRoute() {
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   // A temporary password (set by an administrator) must be replaced before anything else is reachable.
   if (account?.mustChangePassword) return <PasswordChangeRequiredPage />;
-  return <Outlet />;
+  return (
+    <PreferencesProvider>
+      <Outlet />
+    </PreferencesProvider>
+  );
 }
 
 export function GuestOnlyRoute() {
   const isHydrating = useAuthStore((s) => s.isHydrating);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   if (isHydrating) return <HydratingScreen />;
-  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
+  if (isAuthenticated) return <Navigate to="/" replace />; // the landing page decides where
   return <Outlet />;
 }
 

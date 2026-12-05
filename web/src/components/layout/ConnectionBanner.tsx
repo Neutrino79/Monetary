@@ -48,7 +48,7 @@ export function ConnectionBanner() {
   if (status === "online") {
     if (!recovered) return null;
     return (
-      <div role="status" className="sticky top-0 z-[90] flex items-center justify-center gap-2 bg-accent px-4 py-2 text-[13px] font-medium text-accent-ink">
+      <div role="status" className="sticky top-0 z-[90] flex items-center justify-center gap-2 bg-accent px-4 py-2 text-callout font-medium text-accent-ink">
         <CheckCircle2 size={15} /> Back online. Your data is up to date.
       </div>
     );
@@ -59,7 +59,7 @@ export function ConnectionBanner() {
     <div
       role="alert"
       className={cn(
-        "sticky top-0 z-[90] flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-[13px]",
+        "sticky top-0 z-[90] flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-callout",
         status === "offline" ? "bg-ink text-paper" : "bg-danger text-paper",
       )}
     >

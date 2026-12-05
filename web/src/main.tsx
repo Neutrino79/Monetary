@@ -3,15 +3,18 @@ import { createRoot } from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
 import './styles/index.css'
 import App from './App.tsx'
+import { PageScrollbar } from '@/components/ui/PageScrollbar'
 import { ToastProvider } from '@/components/ui/Toast'
 import { useAuthStore } from '@/store/authStore'
 import { useUiStore } from '@/store/uiStore'
 import { queryClient } from '@/lib/queryClient'
+import { applyCornerStyle, useCornerStyle } from '@/lib/preferences/corners'
 import { applyTheme } from '@/lib/utils/themeTransition'
 
 function Root() {
   const hydrate = useAuthStore((s) => s.hydrate)
   const theme = useUiStore((s) => s.theme)
+  const corners = useCornerStyle().value
 
   useEffect(() => {
     hydrate()
@@ -24,7 +27,14 @@ function Root() {
     firstTheme.current = false
   }, [theme])
 
-  return <App />
+  useEffect(() => applyCornerStyle(corners), [corners])
+
+  return (
+    <>
+      <App />
+      <PageScrollbar />
+    </>
+  )
 }
 
 createRoot(document.getElementById('root')!).render(

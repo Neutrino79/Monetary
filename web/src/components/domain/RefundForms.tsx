@@ -95,7 +95,7 @@ export function RefundForm({ original, summary, open, onOpenChange }: FormProps)
         </>
       }
     >
-      <p className="mb-4 rounded-[10px] bg-paper-sunken px-3.5 py-3 text-[12.8px] leading-relaxed text-ink-soft">{describe(summary)}</p>
+      <p className="mb-4 rounded-control bg-paper-sunken px-3.5 py-3 text-caption leading-relaxed text-ink-soft">{describe(summary)}</p>
       <FormField label="Refund amount" hint={`Enter the next refund, up to ${formatCurrency(summary.remaining, true)}.`} error={error}>
         <AmountInput value={amount} max={summary.remaining} onChange={(e) => setAmount(e.target.value)} />
       </FormField>
@@ -175,7 +175,7 @@ export function RefundEditForm({ refund, original, summary, open, onOpenChange, 
         </>
       }
     >
-      <p className="mb-4 rounded-[10px] bg-paper-sunken px-3.5 py-3 text-[12.8px] leading-relaxed text-ink-soft">
+      <p className="mb-4 rounded-control bg-paper-sunken px-3.5 py-3 text-caption leading-relaxed text-ink-soft">
         The purchase was {formatCurrency(original.amount, true)}. The other refunds total {formatCurrency(Math.round((summary.refunded - refund.amount) * 100) / 100, true)}, so this one can be up to {formatCurrency(ceiling, true)}.
       </p>
       <FormField label="Refund amount" error={error}>

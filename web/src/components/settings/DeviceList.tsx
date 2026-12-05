@@ -34,29 +34,29 @@ export function DeviceListCard({
   return (
     <Card>
       <div className="mb-1 flex items-center gap-3">
-        <div className="text-[14.5px] font-semibold">Signed-in devices</div>
+        <div className="text-body font-semibold">Signed-in devices</div>
         {action && <div className="ml-auto">{action}</div>}
       </div>
-      <p className="mb-4 text-[12.8px] text-ink-faint">{description}</p>
+      <p className="mb-4 text-caption text-ink-faint">{description}</p>
       {loading ? (
         <SkeletonRows count={2} rowClassName="h-14" />
       ) : error ? (
         <ErrorState compact title="Couldn&apos;t load the devices" />
       ) : list.length === 0 ? (
-        <p className="text-[13px] text-ink-faint">{emptyText}</p>
+        <p className="text-callout text-ink-faint">{emptyText}</p>
       ) : (
         <ul aria-label="Signed-in devices" className="divide-y divide-line">
           {list.map((s) => {
             const label = describeDevice(s.userAgent);
             return (
               <li key={s.id} className="flex items-center gap-3 py-3">
-                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-[10px] bg-paper-sunken text-ink-soft"><Monitor size={17} /></span>
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-control bg-paper-sunken text-ink-soft"><Monitor size={17} /></span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2 text-[13.5px] font-medium">
+                  <div className="flex flex-wrap items-center gap-2 text-callout font-medium">
                     {label}
                     {s.current && <Badge className="bg-accent/15 text-accent">This device</Badge>}
                   </div>
-                  <div className="truncate text-[12px] text-ink-faint">
+                  <div className="truncate text-caption text-ink-faint">
                     {s.ip ?? "Unknown address"} · signed in {formatWhen(s.createdAt)} · active {ago(s.lastSeenAt ?? s.createdAt)}
                   </div>
                 </div>

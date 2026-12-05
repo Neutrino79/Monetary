@@ -7,7 +7,7 @@ export function IconButton({ className, children, ...props }: ButtonHTMLAttribut
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center w-8.5 h-8.5 rounded-[10px] text-ink-soft hover:bg-paper-sunken hover:text-ink transition-colors",
+        "inline-flex items-center justify-center w-8.5 h-8.5 rounded-control text-ink-soft hover:bg-paper-sunken hover:text-ink transition-colors",
         className,
       )}
       {...props}
@@ -19,7 +19,7 @@ export function IconButton({ className, children, ...props }: ButtonHTMLAttribut
 
 export function Badge({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold", className)}>
+    <span className={cn("inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-full px-2 pt-px align-middle text-micro font-semibold leading-none", className)}>
       {children}
     </span>
   );
@@ -39,7 +39,7 @@ export function Chip({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-[12.5px] font-medium",
+        "inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-caption font-medium",
         active ? "bg-ink text-paper border-ink" : "bg-paper-raised text-ink-soft",
         className,
       )}
@@ -47,7 +47,7 @@ export function Chip({
       {children}
       {onRemove && (
         <button aria-label="Remove" onClick={onRemove} className="flex">
-          <span className="text-[11px]">✕</span>
+          <span className="text-micro">✕</span>
         </button>
       )}
     </span>
@@ -56,7 +56,7 @@ export function Chip({
 
 export function Card({ className, children, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("min-w-0 rounded-2xl border border-line bg-paper-raised p-5", className)} {...props}>
+    <div className={cn("min-w-0 rounded-card border border-line bg-paper-raised p-5", className)} {...props}>
       {children}
     </div>
   );
@@ -91,7 +91,7 @@ export function Avatar({ name, color, size = 34 }: { name: string; color: string
 export function IconChip({ icon: Icon, color, size = 38 }: { icon: LucideIcon; color: string; size?: number }) {
   return (
     <span
-      className="inline-flex flex-none items-center justify-center rounded-[10px] text-white"
+      className="inline-flex flex-none items-center justify-center rounded-control text-white"
       style={{ width: size, height: size, background: color }}
     >
       <Icon size={Math.round(size * 0.46)} />
@@ -115,12 +115,12 @@ export function EmptyState({
 }) {
   const ActionIcon = action?.icon;
   return (
-    <div className={cn("flex flex-col items-center gap-3 text-center px-5 text-ink-soft", compact ? "py-8" : "py-14")}>
-      <span className="flex h-13 w-13 items-center justify-center rounded-full bg-paper-sunken text-ink-faint">
+    <div className={cn("enter flex flex-col items-center gap-3 px-5 text-center text-ink-soft", compact ? "py-8" : "py-14")}>
+      <span className="flex h-14 w-14 items-center justify-center rounded-panel bg-paper-sunken text-ink-faint">
         <Icon size={24} />
       </span>
-      <div className="text-[15px] font-semibold text-ink">{title}</div>
-      <div className="max-w-80 text-[13px]">{description}</div>
+      <div className="text-subhead font-semibold text-ink">{title}</div>
+      <div className="max-w-80 text-callout">{description}</div>
       {action && (
         <Button variant="secondary" size="sm" className="mt-1" onClick={action.onClick}>
           {ActionIcon && <ActionIcon size={14} aria-hidden="true" />}
@@ -150,12 +150,12 @@ export function ErrorState({
 }) {
   const detail = description ?? (error instanceof Error && error.message ? error.message : "Check your connection and try again.");
   return (
-    <div role="alert" className={cn("flex flex-col items-center gap-3 text-center px-5 text-ink-soft", compact ? "py-8" : "py-14")}>
-      <span className="flex h-13 w-13 items-center justify-center rounded-full bg-negative-soft text-negative">
+    <div role="alert" className={cn("enter flex flex-col items-center gap-3 px-5 text-center text-ink-soft", compact ? "py-8" : "py-14")}>
+      <span className="flex h-14 w-14 items-center justify-center rounded-panel bg-negative-soft text-negative">
         <TriangleAlert size={22} aria-hidden="true" />
       </span>
-      <div className="text-[15px] font-semibold text-ink">{title}</div>
-      <div className="max-w-80 text-[13px]">{detail}</div>
+      <div className="text-subhead font-semibold text-ink">{title}</div>
+      <div className="max-w-80 text-callout">{detail}</div>
       {onRetry && (
         <Button variant="secondary" size="sm" className="mt-1" onClick={onRetry}>
           <RotateCw size={14} aria-hidden="true" /> Try again
@@ -165,8 +165,16 @@ export function ErrorState({
   );
 }
 
+/**
+ * The small "nothing here yet" line for a list or panel inside a card (a card of its own uses EmptyState):
+ * a dashed, softly rounded box with one sentence, so every small empty spot looks the same.
+ */
+export function InlineEmpty({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("rounded-panel border border-dashed border-line px-4 py-4 text-center text-caption text-ink-faint", className)}>{children}</div>;
+}
+
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cn("skeleton rounded-[10px]", className)} />;
+  return <div aria-hidden="true" className={cn("skeleton rounded-control", className)} />;
 }
 
 /** A column of list-row placeholders. Announces "Loading" once for screen readers. */
@@ -181,13 +189,50 @@ export function SkeletonRows({ count = 5, className, rowClassName = "h-11" }: { 
 }
 
 /** A heading bar and a grid of card placeholders, for the Friends / Accounts style pages. */
-export function SkeletonCards({ count = 3, cardClassName = "h-36 rounded-2xl" }: { count?: number; cardClassName?: string }) {
+export function SkeletonCards({ count = 3, cardClassName = "h-36 rounded-card" }: { count?: number; cardClassName?: string }) {
   return (
     <div role="status" aria-label="Loading">
       <Skeleton className="mb-6 h-7 w-40" />
       <div className="grid grid-cols-3 gap-4 max-[1100px]:grid-cols-2 max-[640px]:grid-cols-1">
         {Array.from({ length: count }, (_, i) => (
           <Skeleton key={i} className={cardClassName} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A card-shaped placeholder for a chart or report: a title line, a few key figures and a tall plot area. */
+export function SkeletonChart({ className }: { className?: string }) {
+  return (
+    <div role="status" aria-label="Loading" className={cn("rounded-card border border-line bg-paper-raised p-5", className)}>
+      <Skeleton className="h-5 w-44" />
+      <Skeleton className="mt-2 h-3.5 w-64 max-w-full" />
+      <div className="mt-5 grid grid-cols-3 gap-3 max-[640px]:grid-cols-1">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-16 rounded-panel" />
+        ))}
+      </div>
+      <Skeleton className="mt-5 h-60 rounded-panel" />
+    </div>
+  );
+}
+
+/** A table-shaped placeholder: a header bar and `rows` lines, inside the same bordered card a table sits in. */
+export function SkeletonTable({ rows = 6, className }: { rows?: number; className?: string }) {
+  return (
+    <div role="status" aria-label="Loading" className={cn("overflow-hidden rounded-card border border-line bg-paper-raised", className)}>
+      <div className="border-b border-line bg-paper-sunken px-4 py-3">
+        <Skeleton className="h-3.5 w-1/3" />
+      </div>
+      <div className="divide-y divide-line">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="flex items-center gap-4 px-4 py-3.5">
+            <Skeleton className="h-4 w-20 flex-none" />
+            <Skeleton className="h-4 flex-1" />
+            <Skeleton className="h-4 w-16 flex-none max-[640px]:hidden" />
+            <Skeleton className="h-4 w-20 flex-none" />
+          </div>
         ))}
       </div>
     </div>

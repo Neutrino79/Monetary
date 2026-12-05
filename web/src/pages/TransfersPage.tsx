@@ -1,8 +1,10 @@
 import { TransactionTable } from "@/components/domain/TransactionTable";
+import { TRANSACTION_VIEW_KEYS } from "@/components/domain/transactionView";
 
 export function TransfersPage() {
   return (
     <TransactionTable
+      viewKey={TRANSACTION_VIEW_KEYS.transfers}
       allowedTypes={["transfer"]}
       title="Transfers"
       description="Money moved between your own accounts."

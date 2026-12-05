@@ -259,7 +259,7 @@ describe('transactions opened for one day', () => {
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
           <MemoryRouter initialEntries={['/transactions?date=2026-10-17']}>
-            <TransactionTable allowedTypes={['expense']} title="Transactions" description="d" />
+            <TransactionTable viewKey="view.transactions" allowedTypes={['expense']} title="Transactions" description="d" />
           </MemoryRouter>
         </ToastProvider>
       </QueryClientProvider>,

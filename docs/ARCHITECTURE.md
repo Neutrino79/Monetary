@@ -487,6 +487,58 @@ comes back online or the tab becomes visible, and refetches the data once the se
 shows the state to the person. Writes are never queued or replayed: with no connection they fail at once so the
 person knows they were not saved; reads are retried for temporary failures only (no connection, 5xx).
 
+### User preferences (web)
+
+What the app remembers for a user (theme, sidebar, landing page, rows per page, and each list's filters, date
+range, sorting and grouping) lives in the user's own ledger database, in the `ui_preference` table (one JSON
+value per key), through `GET/PUT/DELETE /preferences`. The server checks only the key shape, the size and the
+number of keys; the web app owns what a value means, its version and how an old one is upgraded
+(`web/src/lib/preferences/`). `usePersistedState(key, spec)` is the one way a screen saves state: it reads the
+per-user browser cache first (so nothing flashes), replaces it with the server's copy once that arrives, and
+writes changes back debounced (also when the tab is hidden); a change that cannot be sent is kept and retried.
+A restored value is validated before use (deleted accounts, categories and tags are skipped, a bad date range
+falls back to the current month), a link such as `?category=` always wins over the saved view and never
+overwrites it, and search text, forms, tokens and passwords are never saved. The last theme is also kept per
+device (`emx_device`) only for the sign-in screen.
+
+Each transaction list also saves its table layout under its own key (`cols.transactions`, `cols.income`, ...):
+which columns are shown, their order and, once the user has dragged a column edge, their widths. The columns
+come from one registry (`web/src/components/domain/transactionColumns.ts`; only columns that mean something to
+the person, no ids or audit timestamps) and every cell is drawn by `TransactionCells.tsx`, which answers for every
+transaction type (a dash where a column does not apply). A saved layout is validated like any other value:
+unknown columns are dropped, a column added later is placed after its predecessor (hidden unless shown by
+default) and Description and Amount can never be hidden. Without saved widths the table sizes itself; with them
+it uses fixed widths and scrolls sideways inside its card. Sorting stays on the server, so only Date,
+Description, Category, Account and Amount sort. Each screen offers its own set: Transactions and Shared all
+columns, Income and Expenses without the shared-bill ones (Friend, Your share, Bill status), Transfers also
+without Category; the saved layout still lists every column. In the Columns menu the shown columns come first,
+then the hidden ones; a header can also be dragged sideways to move its column. Phones keep their list and
+ignore the layout.
+
+### Visual design system (web)
+
+The look is defined once, in `web/src/styles/index.css`, and used through names rather than numbers:
+
+- **Corners** come in five steps: `rounded-chip` (6px, checkboxes and swatches), `rounded-control` (10px, buttons,
+  inputs, menu rows), `rounded-panel` (14px, blocks inside a card and popovers), `rounded-card` (18px, cards and tables)
+  and `rounded-sheet` (24px, dialogs and drawers). A shape inside another steps down one level. Where the browser
+  supports `corner-shape` (Chrome and Edge 139+) every rounded corner is drawn as a continuous "squircle"; elsewhere
+  they are ordinary arcs. `rounded-full` stays a true circle or pill.
+  The five steps and the curve are one user setting (Settings > Appearance > Corners, preference key `ui.corners`):
+  six styles (smooth, smooth larger, pill controls, classic round, soft round, crisp) set `data-corners` on `<html>`,
+  and the matching block in `index.css` redefines the `--radius-*` tokens and `--corner-shape`, so every control
+  follows. The ids live in `web/src/lib/preferences/corners.ts` and must match the CSS.
+- **Type** is eight sizes: `text-micro`, `caption`, `callout`, `body`, `subhead`, `title`, `heading`, `display`.
+  Weight, not extra sizes, carries the rest of the hierarchy.
+- **Elevation** is `shadow-lift`, `shadow-pop` and `shadow-sheet`; the popover and sheet shadows include a hairline
+  so surfaces still read in dark mode.
+- **Motion** uses one easing (`ease-out-soft`) and three durations (`--duration-fast|base|slow`). Interactive
+  elements ease between states by default, dialogs fade over a softly blurred backdrop, a page arrives with a short
+  rise (`.enter`), and `prefers-reduced-motion` switches all of it off.
+- **Shared pieces**: `Checkbox` (a drawn checkbox over a real input, with an indeterminate state), `Skeleton`,
+  `SkeletonRows|Table|Chart|Cards` for loading, `EmptyState` / `InlineEmpty` for nothing-here-yet, and `ErrorState`.
+  New screens use these instead of one-off markup, so every loading, empty and error state looks the same.
+
 ## 9. API authentication
 
 The owner is bootstrapped through `POST /api/v0.5/setup/init`. Subsequent API

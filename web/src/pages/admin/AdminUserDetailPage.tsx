@@ -1,7 +1,7 @@
 import { DeviceListCard } from "@/components/settings/DeviceList";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Card, Skeleton } from "@/components/ui/primitives";
+import { Card, InlineEmpty, SkeletonChart } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/form";
 import { FormField } from "@/components/ui/form";
@@ -32,7 +32,7 @@ function ProfileForm({ user }: { user: AdminUser }) {
   const emailChanging = email.trim().toLowerCase() !== user.email;
   return (
     <Card className="flex flex-col gap-4">
-      <h2 className="text-[15px] font-semibold">Profile</h2>
+      <h2 className="text-subhead font-semibold">Profile</h2>
       <FormField label="Name" htmlFor="ud-name"><Input id="ud-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} /></FormField>
       <FormField label="Email" htmlFor="ud-email"
         hint={emailChanging ? "Changing the email signs this person out everywhere." : undefined}>
@@ -95,8 +95,8 @@ function RoleAndDelete({ user, isSelf }: { user: AdminUser; isSelf: boolean }) {
   return (
     <>
       <Card>
-        <div className="mb-2 flex items-center justify-between"><h2 className="text-[15px] font-semibold">Role</h2><span className="text-[11.5px] text-ink-faint">Superuser only</span></div>
-        <p className="mb-3 text-[12.8px] text-ink-soft">
+        <div className="mb-2 flex items-center justify-between"><h2 className="text-subhead font-semibold">Role</h2><span className="text-micro text-ink-faint">Superuser only</span></div>
+        <p className="mb-3 text-caption text-ink-soft">
           {user.role === "admin"
             ? "Admin. Can approve requests and suspend, unlock or reset ordinary users. Can't delete accounts, create admins or see anyone's ledger."
             : "Regular user. An admin can approve requests and suspend, unlock or reset ordinary users. Admins can't delete accounts, create admins or see anyone's ledger."}
@@ -107,8 +107,8 @@ function RoleAndDelete({ user, isSelf }: { user: AdminUser; isSelf: boolean }) {
       </Card>
       {user.status !== "pending_delete" && !isSelf && (
         <Card className="border-danger">
-          <div className="mb-2 flex items-center justify-between"><h2 className="text-[15px] font-semibold text-danger">Delete account</h2><span className="text-[11.5px] text-ink-faint">Superuser only</span></div>
-          <p className="mb-3 text-[12.8px] text-ink-soft">The account is locked now and its data is removed after 30 days. You can restore it until then.</p>
+          <div className="mb-2 flex items-center justify-between"><h2 className="text-subhead font-semibold text-danger">Delete account</h2><span className="text-micro text-ink-faint">Superuser only</span></div>
+          <p className="mb-3 text-caption text-ink-soft">The account is locked now and its data is removed after 30 days. You can restore it until then.</p>
           <Button size="sm" variant="danger" onClick={() => setAsk("delete")}>Delete {user.name}…</Button>
         </Card>
       )}
@@ -138,7 +138,7 @@ export function AdminUserDetailPage() {
   const audit = useUserHistory(id);
   const [issued, setIssued] = useState<IssuedPassword | null>(null);
 
-  if (q.isLoading) return <Skeleton className="h-48 w-full" />;
+  if (q.isLoading) return <SkeletonChart />;
   if (q.isError || !q.data) return <p role="alert" className="text-danger">Couldn&apos;t load this account.</p>;
   const u = q.data;
   const canManage = outranks(actorRole, u.role) || u.id === selfId;
@@ -158,7 +158,7 @@ export function AdminUserDetailPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <nav aria-label="Breadcrumb" className="text-[12.8px] text-ink-faint">
+      <nav aria-label="Breadcrumb" className="text-caption text-ink-faint">
         <Link to={isRequest ? "/admin/pending" : "/admin/users"} className="text-accent hover:underline">{isRequest ? "Requests" : "Users"}</Link> <span aria-hidden>/</span> <span className="text-ink">{u.name}</span>
       </nav>
       <Card className="flex flex-wrap items-center justify-between gap-4">
@@ -166,17 +166,17 @@ export function AdminUserDetailPage() {
           <Person name={u.name} size={46} />
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[18px] font-semibold">{u.name}</h1>
+              <h1 className="text-title font-semibold">{u.name}</h1>
               <StatusBadge status={u.status} />
-              <span className="rounded-full bg-paper-sunken px-2.5 py-0.5 text-[11.5px] font-semibold text-ink-soft">{ROLE_LABEL[u.role]}</span>
+              <span className="rounded-full bg-paper-sunken px-2.5 py-0.5 text-micro font-semibold text-ink-soft">{ROLE_LABEL[u.role]}</span>
             </div>
-            <div className="text-[13px] text-ink-faint">{u.email}</div>
+            <div className="text-callout text-ink-faint">{u.email}</div>
           </div>
         </div>
         <UserActions user={u} isSelf={u.id === selfId} onIssued={setIssued} />
       </Card>
       {u.mustChangePassword && (
-        <div role="status" className="rounded-[12px] bg-info-soft px-4 py-3 text-[13px] text-info">
+        <div role="status" className="rounded-panel bg-info-soft px-4 py-3 text-callout text-info">
           {u.name.split(" ")[0]} is still using the temporary password{u.passwordExpiresAt ? ` (valid until ${formatWhen(u.passwordExpiresAt)})` : ""}. They are asked to change it at next sign-in.
         </div>
       )}
@@ -186,16 +186,16 @@ export function AdminUserDetailPage() {
           <Sessions user={u} canAct={canManage} />
           <Card className="overflow-hidden p-0">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
-              <span className="text-[15px] font-semibold">History</span>
-              <Link to="/admin/audit" className="text-[12.8px] text-accent hover:underline">Open in audit log →</Link>
+              <span className="text-subhead font-semibold">History</span>
+              <Link to="/admin/audit" className="text-caption text-accent hover:underline">Open in audit log →</Link>
             </div>
-            {history.length === 0 ? <p className="px-5 py-6 text-[13px] text-ink-faint">Nothing recorded yet.</p> : (
+            {history.length === 0 ? <InlineEmpty className="m-4">Nothing recorded yet.</InlineEmpty> : (
               <ul>{history.map((e) => {
                 const p = auditParts(e, names);
                 return (
-                  <li key={e.id} className="flex items-center justify-between gap-3 border-b border-line px-5 py-3 text-[13px] last:border-b-0">
+                  <li key={e.id} className="flex items-center justify-between gap-3 border-b border-line px-5 py-3 text-callout last:border-b-0">
                     <span><b className="font-semibold">{p.actor}</b> {p.verb}</span>
-                    <span className="flex-none text-[12px] text-ink-faint" title={formatWhen(e.at)}>{ago(e.at)}</span>
+                    <span className="flex-none text-caption text-ink-faint" title={formatWhen(e.at)}>{ago(e.at)}</span>
                   </li>
                 );
               })}</ul>
@@ -204,13 +204,13 @@ export function AdminUserDetailPage() {
         </div>
         <div className="flex flex-col gap-6">
           <Card>
-            <h2 className="mb-4 text-[15px] font-semibold">Account</h2>
-            <dl className="flex flex-col gap-2 text-[13px]">
+            <h2 className="mb-4 text-subhead font-semibold">Account</h2>
+            <dl className="flex flex-col gap-2 text-callout">
               {facts.map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3"><dt className="text-ink-faint">{k}</dt><dd className="text-right font-medium">{v}</dd></div>
               ))}
             </dl>
-            <p className="mt-3 text-[12px] text-ink-faint">Only the size of the ledger is visible to administrators, never what is in it.</p>
+            <p className="mt-3 text-caption text-ink-faint">Only the size of the ledger is visible to administrators, never what is in it.</p>
           </Card>
           {isSuperuser && outranks(actorRole, u.role) && <RoleAndDelete user={u} isSelf={u.id === selfId} />}
         </div>

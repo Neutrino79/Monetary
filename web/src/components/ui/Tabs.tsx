@@ -25,7 +25,9 @@ export function Tabs({
             key={t.value}
             value={t.value}
             className={cn(
-              "whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-[13.3px] font-semibold text-ink-faint transition-colors",
+              "whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-callout font-semibold text-ink-faint transition-colors",
+              // Arrow keys move the active tab (underlined), so no focus box is needed; the browser's box was clipped into a stray line by the scrolling row.
+              "outline-none focus-visible:outline-none",
               "hover:text-ink-soft data-[state=active]:border-ink data-[state=active]:text-ink",
             )}
           >

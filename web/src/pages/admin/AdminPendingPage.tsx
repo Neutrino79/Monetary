@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { UserCheck } from "lucide-react";
-import { Card, EmptyState, Skeleton } from "@/components/ui/primitives";
+import { Card, EmptyState, SkeletonTable } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Textarea } from "@/components/ui/form";
@@ -31,11 +31,11 @@ function RequestRow({
         <Person name={u.name} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="truncate text-[14px] font-semibold">{u.name}</span>
-            {waited >= 1 && <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[11px] font-semibold text-warn">Waiting {dayLabel(waited)}</span>}
+            <span className="truncate text-body font-semibold">{u.name}</span>
+            {waited >= 1 && <span className="rounded-full bg-warn-soft px-2 py-0.5 text-micro font-semibold text-warn">Waiting {dayLabel(waited)}</span>}
           </div>
-          <div className="truncate text-[12.8px] text-ink-faint">{u.email}</div>
-          <div className="truncate text-[12px] text-ink-faint">
+          <div className="truncate text-caption text-ink-faint">{u.email}</div>
+          <div className="truncate text-caption text-ink-faint">
             Requested {formatWhen(u.createdAt)} · {u.homeCurrencyCode ?? "—"}{u.timezone ? ` · ${u.timezone}` : ""}
           </div>
         </div>
@@ -45,18 +45,18 @@ function RequestRow({
         </div>
       </div>
       {rejecting && (
-        <div className="mt-4 ml-8 rounded-[12px] border border-line bg-paper p-4 max-[640px]:ml-0">
-          <div className="mb-2 text-[13px] font-medium">Why are you rejecting this request?</div>
+        <div className="mt-4 ml-8 rounded-panel border border-line bg-paper p-4 max-[640px]:ml-0">
+          <div className="mb-2 text-callout font-medium">Why are you rejecting this request?</div>
           <div className="mb-3 flex flex-wrap gap-2">
             {REJECT_REASONS.map((r) => (
               <button key={r} type="button" aria-pressed={preset === r} onClick={() => setPreset(preset === r ? null : r)}
-                className={cn("rounded-full border border-line px-3 py-1.5 text-[12.5px] font-medium",
+                className={cn("rounded-full border border-line px-3 py-1.5 text-caption font-medium",
                   preset === r ? "border-ink bg-ink text-paper" : "bg-paper-raised text-ink-soft")}>
                 {r}
               </button>
             ))}
           </div>
-          <label className="mb-1 block text-[12px] text-ink-faint" htmlFor={`note-${u.id}`}>Note (saved with the decision, visible to admins)</label>
+          <label className="mb-1 block text-caption text-ink-faint" htmlFor={`note-${u.id}`}>Note (saved with the decision, visible to admins)</label>
           <Textarea id={`note-${u.id}`} rows={2} maxLength={250} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="mt-3 flex gap-2">
             <Button size="sm" variant="danger" disabled={busy}
@@ -102,7 +102,7 @@ export function AdminPendingPage() {
     }
   }
 
-  if (q.isLoading) return <Skeleton className="h-40 w-full" />;
+  if (q.isLoading) return <SkeletonTable rows={4} />;
   if (q.isError) return <p role="alert" className="text-danger">Couldn&apos;t load the requests.</p>;
 
   return (
@@ -113,10 +113,10 @@ export function AdminPendingPage() {
         <Card className="p-0"><EmptyState icon={UserCheck} title="No pending requests" description="New sign-ups appear here for you to approve or reject." /></Card>
       ) : (
         <Card className="overflow-hidden p-0">
-          <div className="flex flex-wrap items-center gap-4 border-b border-line bg-paper-sunken px-5 py-3 text-[13px]">
-            <span className="rounded-full bg-warn-soft px-2.5 py-0.5 text-[12px] font-semibold text-warn">{items.length} waiting</span>
+          <div className="flex flex-wrap items-center gap-4 border-b border-line bg-paper-sunken px-5 py-3 text-callout">
+            <span className="rounded-full bg-warn-soft px-2.5 py-0.5 text-caption font-semibold text-warn">{items.length} waiting</span>
             <label className="flex items-center gap-2 text-ink-soft">
-              <Checkbox checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(items.map((u) => u.id)))} />
+              <Checkbox checked={allPicked} indeterminate={!allPicked && picked.size > 0} aria-label="Select all" onChange={() => setPicked(allPicked ? new Set() : new Set(items.map((u) => u.id)))} />
               select all
             </label>
             <span className="flex-1" />
@@ -139,23 +139,23 @@ export function AdminPendingPage() {
 
       <div className="grid grid-cols-2 gap-5 max-[980px]:grid-cols-1">
         <Card>
-          <h2 className="mb-4 text-[15px] font-semibold">What each choice does</h2>
-          <dl className="flex flex-col gap-3 text-[13px]">
+          <h2 className="mb-4 text-subhead font-semibold">What each choice does</h2>
+          <dl className="flex flex-col gap-3 text-callout">
             <div><dt className="font-semibold">Approve</dt><dd className="text-ink-soft">The account becomes active and they can sign in. Their own ledger is created on first sign-in.</dd></div>
             <div><dt className="font-semibold">Reject</dt><dd className="text-ink-soft">They can&apos;t sign in. You can reopen the request later from here.</dd></div>
           </dl>
         </Card>
         <Card className="p-0">
-          <div className="border-b border-line px-5 py-4 text-[15px] font-semibold">Recently rejected</div>
+          <div className="border-b border-line px-5 py-4 text-subhead font-semibold">Recently rejected</div>
           {(rejected.data?.items.length ?? 0) === 0 ? (
-            <p className="px-5 py-6 text-[13px] text-ink-faint">No rejected requests.</p>
+            <p className="px-5 py-6 text-callout text-ink-faint">No rejected requests.</p>
           ) : (
             <ul>
               {rejected.data!.items.map((u) => (
-                <li key={u.id} className="flex items-center gap-3 border-b border-line px-5 py-3 text-[13px] last:border-b-0">
+                <li key={u.id} className="flex items-center gap-3 border-b border-line px-5 py-3 text-callout last:border-b-0">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{u.name}</span>
-                    <span className="block truncate text-[12px] text-ink-faint">{u.email}{u.statusReason ? ` · ${u.statusReason}` : ""}</span>
+                    <span className="block truncate text-caption text-ink-faint">{u.email}{u.statusReason ? ` · ${u.statusReason}` : ""}</span>
                   </span>
                   <Button size="sm" variant="secondary" onClick={() => attempt(() => adminService.reopen(u.id), `${u.name}'s request is pending again.`)}>Reopen</Button>
                 </li>

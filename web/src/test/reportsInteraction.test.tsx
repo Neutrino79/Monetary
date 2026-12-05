@@ -152,7 +152,7 @@ describe('transaction lists opened from a report', () => {
   it('filters to a run of months from from= and to=', async () => {
     render(
       <QueryClientProvider client={queryClient}><ToastProvider><MemoryRouter initialEntries={['/expenses?category=7&from=2026-05&to=2026-07']}>
-        <TransactionTable allowedTypes={['expense']} title="Expenses" description="d" />
+        <TransactionTable viewKey="view.transactions" allowedTypes={['expense']} title="Expenses" description="d" />
       </MemoryRouter></ToastProvider></QueryClientProvider>,
     )
     await waitFor(() => expect(urls.some((u) => u.pathname.endsWith('/transactions'))).toBe(true))

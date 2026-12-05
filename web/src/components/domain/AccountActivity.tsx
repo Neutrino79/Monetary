@@ -4,7 +4,7 @@ import type { Account } from "@/types";
 import { useAccountStatement, useTransaction } from "@/hooks/queries";
 import { Drawer } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
-import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/primitives";
+import { EmptyState, ErrorState, InlineEmpty, SkeletonRows } from "@/components/ui/primitives";
 import { TransactionForm } from "@/components/domain/TransactionForm";
 import { TxnDetailDrawer } from "@/components/domain/TxnDetailDrawer";
 import { ReconcileForm } from "@/components/domain/ReconcileForm";
@@ -38,8 +38,8 @@ export function AccountActivity({ account, open, onOpenChange }: { account: Acco
   ];
 
   const hero = (
-    <div className="mx-5 mb-1 rounded-2xl bg-ink p-5 text-paper dark:bg-paper-sunken dark:text-ink">
-      <div className="text-[12px] opacity-75">{isCard ? "Amount owed" : "Balance now"}</div>
+    <div className="mx-5 mb-1 rounded-card bg-ink p-5 text-paper dark:bg-paper-sunken dark:text-ink">
+      <div className="text-caption opacity-75">{isCard ? "Amount owed" : "Balance now"}</div>
       <div className="ledger-figure text-[32px] leading-tight">{formatCurrency(account.balance, true)}</div>
       {trend.length > 1 && (
         <div className="mt-2 text-accent-soft dark:text-accent">
@@ -78,19 +78,19 @@ export function AccountActivity({ account, open, onOpenChange }: { account: Acco
                   type="button"
                   aria-pressed={show === f.id}
                   onClick={() => setShow(f.id)}
-                  className={`min-h-11 rounded-full border px-4 text-[13px] font-semibold transition-colors ${show === f.id ? "border-ink bg-ink text-paper dark:border-accent dark:bg-accent dark:text-accent-ink" : "border-line bg-paper-raised text-ink-soft hover:border-line-strong"}`}
+                  className={`min-h-11 rounded-full border px-4 text-callout font-semibold transition-colors ${show === f.id ? "border-ink bg-ink text-paper dark:border-accent dark:bg-accent dark:text-accent-ink" : "border-line bg-paper-raised text-ink-soft hover:border-line-strong"}`}
                 >
                   {f.label}
                 </button>
               ))}
             </div>
             {rows.length === 0 ? (
-              <p className="py-6 text-center text-[13px] text-ink-faint">Nothing in this view.</p>
+              <InlineEmpty className="my-4">Nothing in this view.</InlineEmpty>
             ) : (
               <ul aria-label={`${account.name} activity`}>
                 {days.map((d) => (
                   <Fragment key={d.date}>
-                    <li role="presentation" className="pb-1 pt-4 text-[11.5px] font-bold uppercase tracking-wide text-ink-faint">
+                    <li role="presentation" className="pb-1 pt-4 text-micro font-bold uppercase tracking-wide text-ink-faint">
                       {formatDate(d.date, "long")}
                     </li>
                     {d.rows.map((r) => {
@@ -98,13 +98,13 @@ export function AccountActivity({ account, open, onOpenChange }: { account: Acco
                       return (
                         <li key={`${r.entryId}-${r.runningBalance}-${r.delta}`} className="border-t border-dashed border-line">
                           <button type="button" onClick={() => setOpenId(r.entryId)} className="flex min-h-14 w-full items-center gap-3 py-2.5 text-left hover:bg-paper-sunken">
-                            <div className="min-w-0 flex-1 truncate text-[13.3px] font-semibold">{r.description}</div>
+                            <div className="min-w-0 flex-1 truncate text-callout font-semibold">{r.description}</div>
                             <div className="text-right">
-                              <div className={`ledger-figure text-[13.3px] ${worse ? "text-negative" : "text-accent"}`}>
+                              <div className={`ledger-figure text-callout ${worse ? "text-negative" : "text-accent"}`}>
                                 {r.delta > 0 ? "+" : "−"}
                                 {formatCurrency(Math.abs(r.delta), true)}
                               </div>
-                              <div className="text-[11.5px] text-ink-faint">Balance {formatCurrency(r.runningBalance, true)}</div>
+                              <div className="text-micro text-ink-faint">Balance {formatCurrency(r.runningBalance, true)}</div>
                             </div>
                           </button>
                         </li>

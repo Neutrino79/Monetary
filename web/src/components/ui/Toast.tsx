@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { Toast as ToastPrimitive } from "radix-ui";
-import { Check, TriangleAlert, Info } from "lucide-react";
+import { Check, Info, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 
 type Variant = "default" | "success" | "error" | "warning";
@@ -69,7 +69,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <ToastPrimitive.Root
             key={item.id}
             className={cn(
-              "flex items-start gap-3 rounded-[10px] bg-ink px-3.5 py-3 text-paper shadow-2xl",
+              "flex items-start gap-3 rounded-panel bg-ink px-4 py-3 text-paper shadow-sheet",
               "data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom-2 data-[state=open]:fade-in",
               "data-[state=closed]:animate-out data-[state=closed]:fade-out",
               "data-[swipe=end]:animate-out data-[swipe=end]:slide-out-to-right",
@@ -79,17 +79,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           >
             <span className={cn("mt-0.5", VARIANT_ICON_CLASS[item.variant])}>{VARIANT_ICON[item.variant]}</span>
             <div className="flex-1">
-              <ToastPrimitive.Description className="text-[13px]">{item.message}</ToastPrimitive.Description>
+              <ToastPrimitive.Description className="text-callout">{item.message}</ToastPrimitive.Description>
               {item.action && (
                 <ToastPrimitive.Action asChild altText={item.action.label}>
-                  <button onClick={item.action.onClick} className="mt-1 text-[12.5px] font-bold text-[#9FD8FF]">
+                  <button onClick={item.action.onClick} className="mt-1 text-caption font-bold text-[#9FD8FF]">
                     {item.action.label}
                   </button>
                 </ToastPrimitive.Action>
               )}
             </div>
-            <ToastPrimitive.Close aria-label="Dismiss" className="text-base leading-none text-white/60 hover:text-white">
-              ✕
+            <ToastPrimitive.Close aria-label="Dismiss" className="-mr-1 flex h-6 w-6 items-center justify-center rounded-chip text-paper/60 hover:bg-paper/10 hover:text-paper">
+              <X size={14} aria-hidden="true" />
             </ToastPrimitive.Close>
           </ToastPrimitive.Root>
         ))}
